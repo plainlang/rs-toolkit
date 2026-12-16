@@ -41,8 +41,8 @@ relative to this `SKILL.md`.
 | Test scripts of an embedded integration | `rules/integration-embedded-testing.md` |
 | Drafting or trimming the wording of an integration spec | `rules/concise-specs-integration-examples.md` |
 
-The test scripts of a standalone integration have no rule file here. The `implement-*-script`
-skills cover them.
+The test scripts of a standalone integration have no rule file here. The `implement-test-scripts`
+skill covers them.
 
 ## 3. Continue with the task
 
