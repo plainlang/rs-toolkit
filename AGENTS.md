@@ -39,14 +39,15 @@ Invariants:
 
 ## Editing `content/`
 
-Everything under `content/` is instructional text that an agent reads, not code. The one exception is `content/skills/regenerate-module/scripts/`.
+Everything under `content/` is instructional text that an agent reads, not code. The two exceptions are `content/skills/regenerate-module/scripts/` and `content/skills/load-plain-reference/scripts/check-rs-toolkit-version.mjs`. The second carries its own copy of `compareVersions` from `bin/cli.mjs`, and a test keeps the two identical.
 
 - **`content/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule, section-ownership rule, constraint and canonical example belongs in a rule file there. Do not repeat authoring guidance in skills or skill references. The one exception is the rules of an extension, described below.
 - **`load-plain-reference` is a router.** Its `SKILL.md` maps the task to the applicable rule files and stays concise. Every file in its `rules/` needs a row in the routing table. A test enforces this, because an unrouted rule is never loaded.
 - **An extension is optional content.** `content/extensions/<name>/` mirrors the layout of `content/`. `integrations` ships the `load-integrations` skill, a router like `load-plain-reference` whose own `rules/` is the source of truth for REST API integration specs. Core content must work without it: name the skill ("if `load-integrations` is available") and never one of its files. An extension may link to core rules, as `../../load-plain-reference/rules/<file>.md`. That path resolves once installed, not in the repository.
 - **`content/rules/` holds only the `rs-toolkit.md` pointer.** Agents load it in every session, so never put authoring rules there.
 - **Example hygiene.** Agents imitate every `.plain` example. A bare-continuation example may appear only in a block labeled BAD, WRONG, `Before:` or `Too complex:`. In every other example each line is a valid `- ` list item, except in `***functional specs***`, where each functionality is a `# <func-id>` heading followed by a free-text body. See `bullet-continuation.md` and `func-specs.md` in the rules.
-- **Skills are narrow and chained.** Each `content/skills/<name>/SKILL.md` has frontmatter with `name` (the directory name) and `description` (a `>-` block that ends in a "Use when…" trigger). Spec-touching skills invoke `load-plain-reference` first. Large or operational detail goes in the skill's `references/`. Only the three `implement-*-script` skills carry an `assets/` directory.
+- **Skills hold procedure, rules hold content.** Each `content/skills/<name>/SKILL.md` has frontmatter with `name` (the directory name) and `description` (a `>-` block that ends in a "Use when…" trigger) and a short imperative body that names the owning rule file instead of restating it. A skill that touches `.plain` content opens with the load-the-rules-first gate; a test enforces the exact sentence. Detail that only some runs need goes in the skill's `references/`. Only `implement-test-scripts` carries an `assets/` directory.
+- **The skill surface is small on purpose.** Core ships 12 skills. Do not add one for something a rule file already tells the agent how to write (a concept, a requirement, a linked resource, a module): `add-feature` and `forge-plain` write those from the rules. Every description loads in every session, so keep each to about 350 characters.
 
 ### Section ownership
 
@@ -64,4 +65,4 @@ For everything else about the `.plain` format, read the rules. For the authoring
 
 ## Generated output
 
-Generated output is gitignored and read-only: fix the spec, then regenerate. The rules and skills describe the codeplain layout, `plain_modules/<module>/code/` and `plain_modules/<module>/tests/`. Only `regenerate-module` uses a different layout: `plain_module/code/`, `plain_module/tests/`, a copy in `dist/`, and working files in `.rs-toolkit/`.
+Generated output is gitignored and read-only: fix the spec, then regenerate. codeplain writes `plain_modules/<module>/code/` and `plain_modules/<module>/tests/`. The rs-toolkit regeneration engine (`regenerate-module`) writes `plain_module/code/`, `plain_module/tests/`, a copy in `dist/`, and working files in `.rs-toolkit/`. The rules describe the codeplain layout; a skill that reads generated output names both.
