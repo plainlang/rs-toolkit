@@ -240,10 +240,7 @@ describe("skills that use load-plain-reference", () => {
   ]
     .filter((dir) => fs.existsSync(dir))
     .flatMap((dir) => fs.readdirSync(dir).map((s) => path.join(dir, s)))
-    .filter(
-      (dir) =>
-        !["load-plain-reference", "check-rs-toolkit-version"].includes(path.basename(dir)),
-    )
+    .filter((dir) => path.basename(dir) !== "load-plain-reference")
     .map((dir) => path.join(dir, "SKILL.md"))
     .filter((p) => fs.existsSync(p) && fs.readFileSync(p, "utf8").includes("load-plain-reference"));
 
@@ -382,7 +379,7 @@ describe("compareVersions", () => {
     // carries its own copy.
     const source = (file) =>
       fs.readFileSync(path.join(repoRoot, file), "utf8").match(/^function compareVersions\(a, b\) \{\n[\s\S]*?\n\}\n/m)[0];
-    const script = "content/skills/check-rs-toolkit-version/scripts/check-rs-toolkit-version.mjs";
+    const script = "content/skills/load-plain-reference/scripts/check-rs-toolkit-version.mjs";
     assert.equal(source(script), source("bin/cli.mjs"));
     assert.ok(fs.readFileSync(path.join(repoRoot, script), "utf8").includes(`const DEV_VERSION = "${DEV_VERSION}";`));
   });
