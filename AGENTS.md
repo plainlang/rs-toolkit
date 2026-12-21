@@ -1,90 +1,66 @@
-# CLAUDE.md
+# Agent guidance
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for AI agents working in this repository.
 
 ## What this repo is
 
-`rs-toolkit` is an npm package (`@plainlang/rs-toolkit`) with two distinct halves:
+`rs-toolkit` is the npm package `@plainlang/rs-toolkit`. It has two halves:
 
-1. **A tiny installer CLI** (`bin/cli.mjs`) — `npx @plainlang/rs-toolkit install|update|uninstall`.
-2. **The actual product** under `forge/` — a library of AI-agent *skills* and *rules* that teach an agent to author and maintain `***plain` specification files. The CLI copies `forge/` verbatim into an agent directory; there is **no build step** and no generated/committed output.
+1. **The installer CLI** (`bin/cli.mjs`): `npx @plainlang/rs-toolkit install|update|uninstall`.
+2. **The product** under `forge/`: AI-agent skills and rules that teach an agent to author and maintain `***plain` spec files. The CLI copies `forge/` verbatim into an agent directory. There is no build step and no generated output.
 
-So a change here is almost always one of: (a) editing the installer CLI, or (b) editing the instructional content under `forge/skills/` (the authoring rules live in `forge/skills/load-plain-reference/rules/`). These need different mindsets — see "Editing `forge/` content" below.
-
-`rs-toolkit` mainly *authors* `.plain` specs. It also ships the rs-toolkit regeneration engine as the `regenerate-module` skill in `forge/skills/regenerate-module/`: its source lives here and is edited like any other skill (no submodule, no bundling step). Users reach it through the `regenerate` skill, which also supports the separate `codeplain` engine that this repo does not contain.
+`forge/skills/regenerate-module/` holds the rs-toolkit regeneration engine. It is an internal skill (`user-invocable: false`) and `regenerate` is its only entry point.
 
 ## Commands
 
 ```bash
-npm test                                                   # full suite: node --test test/*.test.mjs
-node --test --test-name-pattern="<regex>" test/*.test.mjs  # run a single test by name
-node --test test/cli.test.mjs                              # run a single test file
-npm run test:regenerate-module                             # only the Python suites for the regenerate-module scripts
+npm test                                                   # full suite
+node --test --test-name-pattern="<regex>" test/*.test.mjs  # one test by name
+node --test test/cli.test.mjs                              # one test file
+npm run test:regenerate-module                             # only the Python suites
 ```
 
-- Test runner is **Node's built-in `node:test`** (`node:assert/strict`) — not jest/vitest, no test framework dependency. Requires Node ≥18.
-- `test/cli.test.mjs` mixes unit tests (importing named exports from `bin/cli.mjs`) with black-box integration tests that `spawnSync` the real CLI into isolated temp `HOME`/cwd dirs.
-- `test/regenerate-module/` holds stdlib-only Python suites (plus fixtures and expected output) for `forge/skills/regenerate-module/scripts/`. `test/regenerate-module.test.mjs` runs each suite as one Node test, so `npm test` covers them and needs Python 3.8 or newer on `PATH` (it fails without one). `npm run test:regenerate-module` runs only these suites, and `python3 test/regenerate-module/run_<name>_tests.py` runs one directly. A separate CI job runs them on Python 3.8, the oldest version the scripts support, on Ubuntu and Windows. When changing a script, update its suite.
-- Releases are cut by publishing a GitHub Release tagged `vX.Y.Z`, which publishes to npm via OIDC — see [RELEASING.md](RELEASING.md). The version lives in the tag, so `package.json` on `main` carries the placeholder `0.0.0-dev`. An install from a git branch or a local checkout records it in its manifest: `update` then always refreshes that install, and `check-rs-toolkit-version` reports it as `DEV` instead of stale.
-- **There is no working build or lint step.** `package.json` declares `build`/`clean` scripts (`tsx bin/forge-build.ts`) and `tsconfig.json` references `bin/**/*.ts` + `runtimes/**/*.ts`, but **those files do not exist** — `npm run build`/`npm run clean` error out. The TS toolchain (tsx/typescript) is vestigial; the CLI is plain `.mjs` run directly by Node. Don't try to build.
+- The test runner is Node's built-in `node:test`. Do not add a test framework.
+- `npm test` needs Python 3.8 or newer on `PATH`. The scripts in `forge/skills/regenerate-module/scripts/` are stdlib only and must run on Python 3.8.
+- When you change a script, update its suite in `test/regenerate-module/`.
+- Do not run `npm run build` or `npm run clean`: the files they point to do not exist. The CLI is plain `.mjs`.
+- Releases: see [RELEASING.md](RELEASING.md). `package.json` on `main` carries the placeholder version `0.0.0-dev`.
 
-## The installer CLI (`bin/cli.mjs`)
+## The installer CLI
 
-An ESM file with **zero runtime dependencies**, plus `bin/python-tools.mjs` (see below); it exports its internals so the test suite can import them without running `main()` (guarded by `isInvokedDirectly()`, which realpath-compares `argv[1]` to `__filename` — needed because the global bin is a symlink). Key model:
+`bin/cli.mjs` has zero runtime dependencies and exports its internals for the tests. `test/cli.test.mjs` is the spec for the CLI: update it with every change to install, update or uninstall behavior.
 
-- `AGENTS` maps agent name → content dir: `claude→.claude`,
-  `codex|copilot|universal→.agents`, `forgecode→.forge`, and `opencode→.opencode`.
-  `SCOPES`: `project` (cwd) / `global` (`$HOME`). Global ForgeCode and OpenCode paths have explicit
-  exceptions in `resolveBaseDir`. `CONTENT_DIRS = [skills, rules, docs]` (missing source dirs are
-  silently skipped).
-- **install** writes `forge/{skills,rules,docs}` into `<agentDir>/`, recording every written file in `<agentDir>/.rs-toolkit/manifest.json`. It **refuses** (exit 1) if a manifest or a "forge signature" already exists — install never overwrites in place; you use `update` for that. It then runs `ensurePlainParser()` from `bin/python-tools.mjs`, which installs plain-parser with `uv tool install` (or upgrades one older than `MIN_PLAIN_PARSER` with `uv tool upgrade`), installing uv first with astral's `install.sh` (Linux/macOS) or `install.ps1` (Windows). It never throws: on failure it prints the manual commands and the install still succeeds. `--skip-plain-parser` skips it, and the integration tests always pass it. The file is temporary and goes away once plain-parser ships on npm.
-- **update** auto-detects every install across both scopes × all agents, re-copies the fresh tree, and **prunes** files that were in the old manifest but no longer ship (confirmed individually unless `--yes`). Only manifest-recorded files are ever prune candidates, so the user's own/third-party files are never touched. It also runs `ensurePlainParser()`, so a plain-parser that is too old is upgraded.
-- **uninstall** deletes exactly `manifest.files` then the manifest; refuses (exit 1) on a manifest-less install rather than guessing which files are its own.
-- Legacy (manifest-less) installs are recognized only when **all** of `FORGE_SIGNATURE_SKILLS` (`forge-plain`, `add-feature`, `debug-specs`, `load-plain-reference`) are present, then refreshed and given a manifest going forward.
-- Installs made by `plain-forge` (the package's former name) keep their manifest in `.plain-forge/` and fence their `AGENTS.md` block with `plain-forge (managed)` markers. `readManifest` reads that manifest too, merges its files with a current manifest's and flags the result `oldBrand`. `update` then always refreshes the install, prunes from the merged file list and deletes `.plain-forge/`; `uninstall` removes it as well. `mergeAgentsMd` and `unmergeAgentsMd` recognize both marker pairs.
+Invariants:
 
-When changing install/update/uninstall behavior, update `test/cli.test.mjs` accordingly — it is the spec for this CLI.
+- **install** never overwrites an existing install. It exits 1 and the user runs `update`.
+- **update** prunes only files recorded in the install manifest. It never touches the user's own or third-party files.
+- **uninstall** deletes only the files in the manifest. It refuses an install that has no manifest.
+- Installing plain-parser (`bin/python-tools.mjs`, `bin/download-uv.mjs`) never fails the install. Integration tests always pass `--skip-plain-parser`.
 
-## Editing `forge/` content (skills + rules)
+## Editing `forge/` content
 
-This is the heart of the product. Everything under `forge/` is **instructional text consumed by an AI agent at author-time**, not code that executes. The one exception is `forge/skills/regenerate-module/scripts/`: Python helpers (stdlib only, Python 3.8+) that the agent runs during regeneration. Five consequences:
+Everything under `forge/` is instructional text that an agent reads, not code. The one exception is `forge/skills/regenerate-module/scripts/`.
 
-- **`forge/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule,
-  section-ownership rule, constraint, and canonical `.plain` example belongs in the applicable rule
-  file. Do not duplicate authoring guidance in skills or skill references; duplication drifts and
-  creates contradictory instructions.
-- **`load-plain-reference` is a router, not a language guide.** Its `SKILL.md` stays concise and maps
-  the current task to only the applicable files under its `rules/` directory. It may route to focused
-  operational references for project layout or rendering/testing, but those references must not
-  restate `.plain` authoring rules. Integration rules load only for integration work. Agents read only
-  rules not already in context. Every file in its `rules/` needs a row in the routing table — a test
-  enforces this, because an unrouted rule is never loaded.
-- **`forge/rules/` holds only the `rs-toolkit.md` pointer.** The installer copies it into the agent's
-  always-on rules location (Claude Code loads it when a `.plain` file is read, OpenCode every session,
-  ForgeCode through its `AGENTS.md` pointer block), so it stays a short pointer to `load-plain-reference`. Never put authoring
-  rules there: their context cost would be paid in every session instead of only by the tasks that
-  route to them.
-- **Example hygiene is load-bearing.** The rules teach `.plain` syntax, and a `.plain` example written the wrong way *leaks* — agents imitate it. Bare-continuation examples may appear **only** inside blocks explicitly labeled BAD / WRONG / `Before:` / `Too complex:`. Every "good"/"after"/"acceptable"/canonical/`## Format` example must make each line a valid `- ` list item, except in `***functional specs***`, where each functionality is a `# <func-id>` heading followed by a free-text body. (`forge/skills/load-plain-reference/rules/bullet-continuation.md` is the canonical rule for the list sections, `forge/skills/load-plain-reference/rules/func-specs.md` for functional specs.)
-- **Skills are narrow and chained.** Each `forge/skills/<name>/SKILL.md` has YAML frontmatter (`name` = dir name, `description` = a `>-` block ending in a "Use when…" trigger) and a prose body. Most spec-touching skills invoke `load-plain-reference` first so it can select the relevant rules. Large or operational detail belongs in a skill's `references/` directory and loads only when needed. Only the three test-script generators (`implement-{unit-testing,conformance-testing,prepare-environment}-script`) carry an `assets/` dir of reference `.sh`/`.ps1` scripts. `regenerate-module` is internal: `user-invocable: false` hides it from slash commands and `regenerate` is its only entry point.
+- **`forge/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule, section-ownership rule, constraint and canonical example belongs in a rule file there. Do not repeat authoring guidance in skills or skill references.
+- **`load-plain-reference` is a router.** Its `SKILL.md` maps the task to the applicable rule files and stays concise. Every file in its `rules/` needs a row in the routing table. A test enforces this, because an unrouted rule is never loaded.
+- **`forge/rules/` holds only the `rs-toolkit.md` pointer.** Agents load it in every session, so never put authoring rules there.
+- **Example hygiene.** Agents imitate every `.plain` example. A bare-continuation example may appear only in a block labeled BAD, WRONG, `Before:` or `Too complex:`. In every other example each line is a valid `- ` list item, except in `***functional specs***`, where each functionality is a `# <func-id>` heading followed by a free-text body. See `bullet-continuation.md` and `func-specs.md` in the rules.
+- **Skills are narrow and chained.** Each `forge/skills/<name>/SKILL.md` has frontmatter with `name` (the directory name) and `description` (a `>-` block that ends in a "Use when…" trigger). Spec-touching skills invoke `load-plain-reference` first. Large or operational detail goes in the skill's `references/`. Only the three `implement-*-script` skills carry an `assets/` directory.
 
-### The `.plain` model the content describes
+### Section ownership
 
-A `.plain` file is a module: YAML frontmatter (`description`, `imports:`, `base:`, `exported_concepts:`, `required_concepts:`) plus up to four triple-asterisk sections. Each functional spec is a `# <func-id>` heading followed by its body (`forge/skills/load-plain-reference/rules/semantic-ids.md`). The test scenarios of a functionality live in a second file kind, the **test plain file**, by convention at `tests/<module>/<func-id>.plain` — frontmatter `module:` + `func_id:`, sections `***conformance tests***` and `***acceptance tests***` (`forge/skills/load-plain-reference/rules/test-plain-files.md`); the regeneration engine generates exactly those scenarios and never invents a test. **Where a fact lives is strict and enforced** — the regeneration engine reads each concept only from its owning section, so a misplaced fact is silently ignored:
+The regeneration engine reads each fact only from its owning section, so a misplaced fact is silently ignored.
 
 | Section | Owns |
 |---|---|
-| `***definitions***` | concepts as `:CamelCaseToken:`, define-before-use, globally unique, no cycles |
-| `***implementation reqs***` | HOW it's built (tech/architecture) **and everything about `:UnitTests:`** |
-| `***functional specs***` | WHAT it does — observable, language-agnostic; one `# func-id` heading per functionality; each spec ≤200 changed LOC; regenerated incrementally top-to-bottom |
-| `***test reqs***` | **everything about `:ConformanceTests:`** (framework, run command, mocking/network policy) |
-| test plain file (`***conformance tests***`, `***acceptance tests***`) | the scenarios of one functionality; conformance scenarios describe the expected use, acceptance scenarios the use that is not expected (invalid parameters, wrong or missing authentication, missing data); when conformance tests are enabled every functionality has one, and it should hold at least one conformance scenario |
+| `***definitions***` | concepts as `:CamelCaseToken:` |
+| `***implementation reqs***` | how it is built, and everything about `:UnitTests:` |
+| `***functional specs***` | what it does: one `# func-id` heading per functionality, each at most 200 changed LOC |
+| `***test reqs***` | everything about `:ConformanceTests:` |
+| test plain file (`tests/<module>/<func-id>.plain`) | the conformance and acceptance scenarios of one functionality |
 
-Other constraints the rules enforce (see `forge/skills/load-plain-reference/rules/`): functional specs are mandatorily routed through `add-functional-spec(s)` (never hand-authored), checked for the 200-LOC limit (`analyze-if-func-spec-too-complex` → `break-down-func-spec`) and for conflicts (`analyze-func-specs` → `resolve-spec-conflict`); external artifacts (JSON Schema, OpenAPI, payloads) are **linked** as single local files under `resources/` (text, or a PNG or JPEG image), never transcribed and never folders, URLs or other binaries; generated output under `plain_modules/<module>/code/` (implementation + unit tests) and `plain_modules/<module>/tests/` (conformance tests) is read-only — fixes go back into the spec, then the code is regenerated.
+For everything else about the `.plain` format, read the rules. For the authoring flow, read `forge/skills/forge-plain/SKILL.md`.
 
-### The skill lifecycle (orchestration)
+## Generated output
 
-`forge-plain` is the top-level orchestrator: a short Phase 0 intent interview followed by four gated phases — (1) definitions + functional specs, (2) implementation reqs / tech stack, (3) testing (unit→impl reqs, conformance→test reqs, a test plain file with conformance scenarios per functionality via `add-test-scenarios`, generate `test_scripts/`, build `config.yaml`, probe host via `check-plain-env`), (4) validate via `plain-healthcheck` (config and script checks, `plain-parser check` on every top module, plus rule checks the parser can't do) then hand off the regeneration target. Phases 1–3 are **one-question-at-a-time, write-to-disk-immediately**. `add-feature` is the same authoring loop scoped to one feature on an existing project; `init-plain-project` is a no-interview scaffold. Every agent reaches the authoring rules through `load-plain-reference`; the installed `rules/` dir carries only the pointer to it.
-
-## Memory / persistent context
-
-- Generated artifacts and project scratch (`plain_modules/`, `test_scripts/`, `*.yaml`, env files) are gitignored. The codeplain engine writes everything it generates under `plain_modules/<module>/`: `code/` for implementation and unit tests, `tests/` for conformance tests (one folder per functional spec). The rs-toolkit regeneration engine (`regenerate-module`) uses a different layout: `plain_module/code/` and `plain_module/tests/` shared by all modules, a final copy in `dist/`, and working files in `.rs-toolkit/`. The rules and the other skills describe only the codeplain layout.
+Generated output is gitignored and read-only: fix the spec, then regenerate. The rules and skills describe the codeplain layout, `plain_modules/<module>/code/` and `plain_modules/<module>/tests/`. Only `regenerate-module` uses a different layout: `plain_module/code/`, `plain_module/tests/`, a copy in `dist/`, and working files in `.rs-toolkit/`.
