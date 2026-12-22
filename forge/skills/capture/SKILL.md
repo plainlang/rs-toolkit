@@ -81,7 +81,7 @@ Also:
 # Step 7: Check the specs against the original
 
 1. **Test coverage map.** List every original test case with the spec or test scenario that covers it. Close each gap, or mark it as left out with a reason.
-2. **Test scenarios hold for the original.** Every expected result must be true of the original **when read literally**: write the assertion a renderer would produce from the scenario text and run it against the original. If it fails, the wording is ambiguous; fix it.
+2. **Test scenarios hold for the original.** Every expected result must be true of the original **when read literally**: write the assertion a regeneration engine would produce from the scenario text and run it against the original. If it fails, the wording is ambiguous; fix it.
 3. **Specs are self-contained.** Every file or folder the specs name exists inside the spec tree.
 
 Finish with `plain-healthcheck` skill. Report what was captured, the coverage map, and any behavior left out.

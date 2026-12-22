@@ -6,7 +6,7 @@ description: >-
   manager, and external service the project needs on the host machine. Probe
   the host for each one, then emit a `PASS` / `FAIL` report listing what's
   installed (with versions), what's missing, and concrete OS-specific install
-  commands for the gaps. Run this any time someone is about to render, test,
+  commands for the gaps. Run this any time someone is about to regenerate, test,
   or onboard onto a ***plain project for the first time.
 ---
 
@@ -14,14 +14,14 @@ description: >-
 
 **Load the rules first.** Before you read, edit, or write any `.plain` file, invoke the `load-plain-reference` skill and read the rule files it routes you to. Skip this only if `load-plain-reference` already ran in this conversation.
 
-This skill answers one question: **does the host machine have everything the ***plain project needs to render and test?** It reads the project, derives the requirement list, probes the machine, and returns a report. It never installs anything itself — that decision belongs to the user.
+This skill answers one question: **does the host machine have everything the ***plain project needs to regenerate and test?** It reads the project, derives the requirement list, probes the machine, and returns a report. It never installs anything itself — that decision belongs to the user.
 
 ## When to run
 
-- **First time you open a ***plain project on a new machine** — before the first render or `./test_scripts/run_unittests*.sh` invocation. This is the most common case.
+- **First time you open a ***plain project on a new machine** — before the first regeneration or `./test_scripts/run_unittests*.sh` invocation. This is the most common case.
 - **At the start of `forge-plain` Phase 3 environment verification** — `forge-plain` historically did this inline; delegate to this skill instead so the same check runs the same way everywhere.
 - **After `add-feature`** — when the new feature brought in a new dependency (a new framework, a new service, a new package manager) the project didn't need before.
-- **Before a real render** — alongside `plain-healthcheck`. `plain-healthcheck` answers "are the specs renderable?"; this skill answers "can this machine render them?". Both should pass.
+- **Before a real regeneration** — alongside `plain-healthcheck`. `plain-healthcheck` answers "are the specs ready to regenerate?"; this skill answers "can this machine regenerate from them?". Both should pass.
 - **Onboarding** — when a teammate (or CI runner, or fresh dev container) is about to start using the project.
 - **Debugging a confusing failure** — when a test script exits with "command not found", "module not found", "could not connect", or similar before any test runs.
 - **On demand** — whenever the user asks "what do I need to install for this project?".
