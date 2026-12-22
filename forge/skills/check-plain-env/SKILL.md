@@ -148,7 +148,7 @@ Worked example — the GPU case:
 Add these to every requirement list regardless of project:
 
 - A shell matching the testing scripts' extension (Bash for `.sh`, PowerShell for `.ps1`).
-- `git` (the renderer uses it; almost every plain project tracks itself in git).
+- `git` (codeplain uses it; almost every plain project tracks itself in git).
 - `plain-parser` and **Python 3.11 or newer** — `plain-healthcheck` validates every module with `plain-parser check`. Probe `python3 --version` and `plain-parser --version`; install with `pipx install plain-parser` or `uv tool install plain-parser`. Rs-toolkit needs plain-parser 0.4.0 or newer (`plain-parser --version` prints `plain-parser 0.4.0` or later; releases before 0.3.0 reject `--version` with a usage error and exit 2; a pre- or post-release of 0.4.0, such as `0.4.0rc1`, counts); upgrade an older one with `uv tool upgrade plain-parser` or `npx @plainlang/rs-toolkit update`. When `plain-parser` is not found but `~/.local/bin/plain-parser` (or the same file in `uv tool dir --bin`) exists, run that file with `--version`. If it prints 0.4.0 or newer, report `WARN`, not `FAIL`: it is installed but off `PATH`, fixed with `export PATH="$HOME/.local/bin:$PATH"` or `uv tool update-shell`. If it prints an older version or none, report `FAIL` with the upgrade command and the `PATH` fix. `plain-parser` is installed with uv, which fetches its own Python, so do not `FAIL` on a missing or older system `python3` when `plain-parser` itself runs.
 
 ### Step 3 — Probe the host
