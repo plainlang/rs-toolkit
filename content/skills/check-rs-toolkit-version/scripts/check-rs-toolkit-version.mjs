@@ -98,7 +98,7 @@ function readManifest(baseDir) {
   return null;
 }
 
-function hasForgeSignature(baseDir) {
+function hasInstallSignature(baseDir) {
   return SIGNATURE_SKILLS.every((skill) =>
     fs.existsSync(path.join(baseDir, "skills", skill)),
   );
@@ -183,7 +183,7 @@ function findInstalls() {
         managed: true,
         files: manifest.files.length,
       });
-    } else if (hasForgeSignature(cand.dir)) {
+    } else if (hasInstallSignature(cand.dir)) {
       seen.add(key);
       installs.push({
         ...cand,

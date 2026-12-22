@@ -45,7 +45,7 @@ const OLD_MANIFEST_REL = path.join(".plain-forge", "manifest.json");
 // Flagship skills every rs-toolkit install ships. Used to recognize legacy
 // installs that predate the manifest: if all of these skill directories are
 // present, rs-toolkit is installed even without a manifest.
-const FORGE_SIGNATURE_SKILLS = [
+const SIGNATURE_SKILLS = [
   "forge-plain",
   "add-feature",
   "debug-specs",
@@ -55,8 +55,8 @@ const FORGE_SIGNATURE_SKILLS = [
 // True when baseDir looks like an rs-toolkit install by its skill footprint
 // alone (the manifest-less fallback). Requires every flagship skill so an
 // unrelated agent dir with one similarly-named skill is not misdetected.
-function hasForgeSignature(baseDir) {
-  return FORGE_SIGNATURE_SKILLS.every((skill) =>
+function hasInstallSignature(baseDir) {
+  return SIGNATURE_SKILLS.every((skill) =>
     fs.existsSync(path.join(baseDir, "skills", skill)),
   );
 }
@@ -791,7 +791,7 @@ function collectPruneCandidates(baseDir, oldFiles, newFiles) {
   return candidates;
 }
 
-function deleteForgeFile(baseDir, rel) {
+function deleteInstalledFile(baseDir, rel) {
   const target = path.join(baseDir, rel);
   try {
     fs.rmSync(target, { force: true });
@@ -818,7 +818,7 @@ function detectInstalls() {
       seen.add(baseDir);
       if (!fs.existsSync(baseDir)) continue;
       const manifest = readManifest(baseDir);
-      const isLegacy = !manifest && hasForgeSignature(baseDir);
+      const isLegacy = !manifest && hasInstallSignature(baseDir);
       if (manifest || isLegacy) {
         // Prefer the agent recorded at install time; fall back to the dir's
         // first-mapped agent for legacy/manifest-less installs.
@@ -851,7 +851,7 @@ async function cmdInstall(args) {
   const baseDir = resolveBaseDir(agent, scope);
 
   const alreadyInstalled =
-    readManifest(baseDir) !== null || hasForgeSignature(baseDir);
+    readManifest(baseDir) !== null || hasInstallSignature(baseDir);
   if (alreadyInstalled) {
     console.error(`rs-toolkit is already installed in ${baseDir}.`);
     console.error(`run "npx @plainlang/rs-toolkit update" to refresh it.`);
@@ -937,7 +937,7 @@ async function cmdUpdate(args) {
         const remove = args.yes
           ? true
           : await promptConfirm("  Please confirm its removal.");
-        if (remove && deleteForgeFile(inst.baseDir, rel)) {
+        if (remove && deleteInstalledFile(inst.baseDir, rel)) {
           pruned++;
         } else {
           kept.push(rel);
@@ -1001,7 +1001,7 @@ async function cmdUninstall(args) {
     if (!fs.existsSync(baseDir)) continue;
 
     const manifest = readManifest(baseDir);
-    const legacy = !manifest && hasForgeSignature(baseDir);
+    const legacy = !manifest && hasInstallSignature(baseDir);
     if (!manifest && !legacy) continue; // not an rs-toolkit install
     found++;
 
@@ -1026,7 +1026,7 @@ async function cmdUninstall(args) {
     let deleted = 0;
     let failed = 0;
     for (const rel of manifest.files) {
-      if (deleteForgeFile(baseDir, rel)) deleted++;
+      if (deleteInstalledFile(baseDir, rel)) deleted++;
       else failed++;
     }
     // Remove the manifest itself, and one from before the rename.
@@ -1170,8 +1170,8 @@ export {
   SCOPES,
   CONTENT_DIRS,
   MANIFEST_REL,
-  FORGE_SIGNATURE_SKILLS,
-  hasForgeSignature,
+  SIGNATURE_SKILLS,
+  hasInstallSignature,
   parseArgs,
   toPosix,
   readPkgVersion,
@@ -1195,7 +1195,7 @@ export {
   writeManifest,
   removeEmptyDirsUpward,
   collectPruneCandidates,
-  deleteForgeFile,
+  deleteInstalledFile,
   detectInstalls,
   promptConfirm,
   terminalHasLightBackground,

@@ -11,10 +11,10 @@ import {
   compareVersions,
   DEV_VERSION,
   copyTreeTracked,
-  deleteForgeFile,
+  deleteInstalledFile,
   detectInstalls,
-  FORGE_SIGNATURE_SKILLS,
-  hasForgeSignature,
+  SIGNATURE_SKILLS,
+  hasInstallSignature,
   agentsMdPath,
   agentsMdRulesGlob,
   isUpToDate,
@@ -52,7 +52,7 @@ function write(file, contents = "x") {
 }
 // Plant a manifest-less rs-toolkit install: all flagship skill dirs present.
 function plantLegacySignature(baseDir) {
-  for (const skill of FORGE_SIGNATURE_SKILLS) {
+  for (const skill of SIGNATURE_SKILLS) {
     write(path.join(baseDir, "skills", skill, "SKILL.md"), "legacy");
   }
 }
@@ -370,13 +370,13 @@ describe("collectPruneCandidates", () => {
   });
 });
 
-describe("deleteForgeFile + removeEmptyDirsUpward", () => {
+describe("deleteInstalledFile + removeEmptyDirsUpward", () => {
   test("removes the file and prunes now-empty parent dirs up to base", () => {
     const base = mkTmp();
     const rel = path.join("skills", "gone", "x.md");
     write(path.join(base, rel));
 
-    assert.equal(deleteForgeFile(base, rel), true);
+    assert.equal(deleteInstalledFile(base, rel), true);
     assert.equal(fs.existsSync(path.join(base, rel)), false);
     assert.equal(fs.existsSync(path.join(base, "skills", "gone")), false);
     // base itself is never removed.
@@ -387,7 +387,7 @@ describe("deleteForgeFile + removeEmptyDirsUpward", () => {
     const base = mkTmp();
     write(path.join(base, "skills", "a", "x.md"));
     write(path.join(base, "skills", "a", "y.md"));
-    deleteForgeFile(base, path.join("skills", "a", "x.md"));
+    deleteInstalledFile(base, path.join("skills", "a", "x.md"));
     // sibling kept → dir survives.
     assert.equal(fs.existsSync(path.join(base, "skills", "a", "y.md")), true);
 
@@ -396,15 +396,15 @@ describe("deleteForgeFile + removeEmptyDirsUpward", () => {
   });
 });
 
-describe("hasForgeSignature", () => {
+describe("hasInstallSignature", () => {
   test("true only when every flagship skill is present", () => {
     const base = mkTmp();
     // A subset is not enough — avoids misdetecting an unrelated agent dir.
-    write(path.join(base, "skills", FORGE_SIGNATURE_SKILLS[0], "SKILL.md"));
-    assert.equal(hasForgeSignature(base), false);
+    write(path.join(base, "skills", SIGNATURE_SKILLS[0], "SKILL.md"));
+    assert.equal(hasInstallSignature(base), false);
 
     plantLegacySignature(base);
-    assert.equal(hasForgeSignature(base), true);
+    assert.equal(hasInstallSignature(base), true);
   });
 });
 
@@ -719,8 +719,8 @@ describe("detectInstalls", () => {
 
     const claude = detectInstalls().find((i) => i.agent === "claude");
     assert.ok(claude.manifest, "manifest install carries its manifest");
-    const forge = detectInstalls().find((i) => i.agent === "forgecode");
-    assert.equal(forge.manifest, null, "legacy install has no manifest");
+    const forgecode = detectInstalls().find((i) => i.agent === "forgecode");
+    assert.equal(forgecode.manifest, null, "legacy install has no manifest");
   });
 
   test("a .agents install is detected once, labeled by its manifest agent", () => {
