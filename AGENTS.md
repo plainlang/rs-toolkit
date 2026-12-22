@@ -23,7 +23,6 @@ npm run test:regenerate-module                             # only the Python sui
 - The test runner is Node's built-in `node:test`. Do not add a test framework.
 - `npm test` needs Python 3.8 or newer on `PATH`. The scripts in `content/skills/regenerate-module/scripts/` are stdlib only and must run on Python 3.8.
 - When you change a script, update its suite in `test/regenerate-module/`.
-- Do not run `npm run build` or `npm run clean`: the files they point to do not exist. The CLI is plain `.mjs`.
 - Releases: see [RELEASING.md](RELEASING.md). `package.json` on `main` carries the placeholder version `0.0.0-dev`.
 
 ## The installer CLI
