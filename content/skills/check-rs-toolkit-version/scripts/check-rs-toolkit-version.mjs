@@ -62,18 +62,6 @@ function selfInstall() {
   };
   const agent = byDir[path.basename(dir)];
   if (!agent) return null;
-  // The source repo's content/ dir also holds skills/, and ForgeCode's global
-  // install is ~/forge — same basename. Only the source tree sits next to the
-  // package's own package.json, so that is what separates them. Without this
-  // guard, running from a checkout reports the repo as an unmanaged install.
-  try {
-    const pkg = JSON.parse(
-      fs.readFileSync(path.join(dir, "..", "package.json"), "utf8"),
-    );
-    if (pkg?.name === PKG) return null;
-  } catch {
-    /* no sibling package.json -> a real install, not the source tree */
-  }
   return { agent, scope: "self", dir };
 }
 
