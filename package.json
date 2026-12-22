@@ -32,14 +32,7 @@
     "content"
   ],
   "scripts": {
-    "build": "tsx bin/forge-build.ts",
-    "clean": "tsx bin/forge-build.ts --clean",
     "test": "node --test test/*.test.mjs",
     "test:regenerate-module": "node --test test/regenerate-module.test.mjs"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.5",
-    "tsx": "^4.19.2",
-    "typescript": "^7.0.2"
   }
 }
