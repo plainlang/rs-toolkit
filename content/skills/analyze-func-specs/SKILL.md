@@ -2,9 +2,9 @@
 name: analyze-func-specs
 description: >-
   Analyze a batch of functional specs from a ***plain spec file to determine
-  which pairs conflict. Replaces the pair-by-pair `analyze-2-func-specs` flow
-  when a caller wants to check many specs at once (e.g. a new spec against
-  every existing spec, or a freshly inserted batch against itself).
+  which pairs conflict. Use when a caller wants to check two or more specs at
+  once (e.g. a new spec against every existing spec, or a freshly inserted
+  batch against itself).
 ---
 
 # Analyze Functional Specs
@@ -28,7 +28,7 @@ The skill also needs the `***definitions***` section (and any imported definitio
 1. **Read all input specs and the relevant `***definitions***`** so every `:Concept:` is understood.
 2. **Establish chronological order** across the batch. Earlier specs are considered to have been regenerated first; later specs are evaluated with the earlier ones in context. If the caller already provided an order, preserve it.
 3. **Generate the pair list.** Enumerate every unordered pair `(Sᵢ, Sⱼ)` with `i < j`. Skip pairs where the two specs share no `:Concept:` and no overlapping subject — they are trivially compatible and listing them adds noise.
-4. **Run the conflict analysis below on each remaining pair.** Use the same checklist that the legacy `analyze-2-func-specs` skill used, but apply it pair by pair across the batch in a single pass — do not require the caller to invoke the analyzer once per pair.
+4. **Run the conflict analysis below on each remaining pair.** Apply the checklist pair by pair across the batch in a single pass — do not require the caller to invoke the analyzer once per pair.
 5. **Record every CONFLICTING pair.** Compatible pairs are not listed individually; only the conflicts are emitted.
 6. **Output the verdict** in the format below. No reasoning, no category labels, no resolution suggestions.
 
