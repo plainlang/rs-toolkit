@@ -139,7 +139,7 @@ describe("terminal theme colors", () => {
 });
 
 describe("load-plain-reference content", () => {
-  const skillDir = path.join(repoRoot, "forge", "skills", "load-plain-reference");
+  const skillDir = path.join(repoRoot, "content", "skills", "load-plain-reference");
   const skill = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
 
   test("keeps the entrypoint concise and routes to rules instead of duplicating them", () => {
@@ -182,7 +182,7 @@ describe("skills that use load-plain-reference", () => {
   // that relies on it carries the same gate: invoke it before touching .plain.
   const GATE =
     "**Load the rules first.** Before you read, edit, or write any `.plain` file, invoke the `load-plain-reference` skill and read the rule files it routes you to. Skip this only if `load-plain-reference` already ran in this conversation.";
-  const skillsDir = path.join(repoRoot, "forge", "skills");
+  const skillsDir = path.join(repoRoot, "content", "skills");
   const users = fs
     .readdirSync(skillsDir)
     .filter((s) => !["load-plain-reference", "check-rs-toolkit-version"].includes(s))
@@ -200,11 +200,11 @@ describe("skills that use load-plain-reference", () => {
   });
 });
 
-describe("forge/rules pointer", () => {
-  // forge/rules/ lands in each agent's always-on rules location, so it must
+describe("content/rules pointer", () => {
+  // content/rules/ lands in each agent's always-on rules location, so it must
   // stay a small pointer rather than grow into the rule set itself.
   test("ships only a small, .plain-scoped pointer to load-plain-reference", () => {
-    const rulesDir = path.join(repoRoot, "forge", "rules");
+    const rulesDir = path.join(repoRoot, "content", "rules");
     assert.deepEqual(fs.readdirSync(rulesDir), ["rs-toolkit.md"]);
     const pointer = fs.readFileSync(path.join(rulesDir, "rs-toolkit.md"), "utf8");
     assert.ok(pointer.length < 1000);
@@ -243,7 +243,7 @@ describe("compareVersions", () => {
     // carries its own copy.
     const source = (file) =>
       fs.readFileSync(path.join(repoRoot, file), "utf8").match(/^function compareVersions\(a, b\) \{\n[\s\S]*?\n\}\n/m)[0];
-    const script = "forge/skills/check-rs-toolkit-version/scripts/check-rs-toolkit-version.mjs";
+    const script = "content/skills/check-rs-toolkit-version/scripts/check-rs-toolkit-version.mjs";
     assert.equal(source(script), source("bin/cli.mjs"));
     assert.ok(fs.readFileSync(path.join(repoRoot, script), "utf8").includes(`const DEV_VERSION = "${DEV_VERSION}";`));
   });
@@ -765,7 +765,7 @@ let releasedCli;
 function releaseCli() {
   if (!releasedCli) {
     const root = mkTmp();
-    for (const dir of ["bin", "forge"]) {
+    for (const dir of ["bin", "content"]) {
       fs.cpSync(path.join(repoRoot, dir), path.join(root, dir), { recursive: true });
     }
     const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
@@ -811,7 +811,7 @@ describe("cli install (integration)", () => {
     // The reported skill count is the number of skill DIRECTORIES, not the
     // total file count (a skill can span several files).
     const skillDirs = fs
-      .readdirSync(path.join(repoRoot, "forge", "skills"), {
+      .readdirSync(path.join(repoRoot, "content", "skills"), {
         withFileTypes: true,
       })
       .filter((e) => e.isDirectory()).length;

@@ -7,9 +7,9 @@ Guidance for AI agents working in this repository.
 `rs-toolkit` is the npm package `@plainlang/rs-toolkit`. It has two halves:
 
 1. **The installer CLI** (`bin/cli.mjs`): `npx @plainlang/rs-toolkit install|update|uninstall`.
-2. **The product** under `forge/`: AI-agent skills and rules that teach an agent to author and maintain `***plain` spec files. The CLI copies `forge/` verbatim into an agent directory. There is no build step and no generated output.
+2. **The product** under `content/`: AI-agent skills and rules that teach an agent to author and maintain `***plain` spec files. The CLI copies `content/` verbatim into an agent directory. There is no build step and no generated output.
 
-`forge/skills/regenerate-module/` holds the rs-toolkit regeneration engine. It is an internal skill (`user-invocable: false`) and `regenerate` is its only entry point.
+`content/skills/regenerate-module/` holds the rs-toolkit regeneration engine. It is an internal skill (`user-invocable: false`) and `regenerate` is its only entry point.
 
 ## Commands
 
@@ -21,7 +21,7 @@ npm run test:regenerate-module                             # only the Python sui
 ```
 
 - The test runner is Node's built-in `node:test`. Do not add a test framework.
-- `npm test` needs Python 3.8 or newer on `PATH`. The scripts in `forge/skills/regenerate-module/scripts/` are stdlib only and must run on Python 3.8.
+- `npm test` needs Python 3.8 or newer on `PATH`. The scripts in `content/skills/regenerate-module/scripts/` are stdlib only and must run on Python 3.8.
 - When you change a script, update its suite in `test/regenerate-module/`.
 - Do not run `npm run build` or `npm run clean`: the files they point to do not exist. The CLI is plain `.mjs`.
 - Releases: see [RELEASING.md](RELEASING.md). `package.json` on `main` carries the placeholder version `0.0.0-dev`.
@@ -37,15 +37,15 @@ Invariants:
 - **uninstall** deletes only the files in the manifest. It refuses an install that has no manifest.
 - Installing plain-parser (`bin/python-tools.mjs`, `bin/download-uv.mjs`) never fails the install. Integration tests always pass `--skip-plain-parser`.
 
-## Editing `forge/` content
+## Editing `content/`
 
-Everything under `forge/` is instructional text that an agent reads, not code. The one exception is `forge/skills/regenerate-module/scripts/`.
+Everything under `content/` is instructional text that an agent reads, not code. The one exception is `content/skills/regenerate-module/scripts/`.
 
-- **`forge/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule, section-ownership rule, constraint and canonical example belongs in a rule file there. Do not repeat authoring guidance in skills or skill references.
+- **`content/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule, section-ownership rule, constraint and canonical example belongs in a rule file there. Do not repeat authoring guidance in skills or skill references.
 - **`load-plain-reference` is a router.** Its `SKILL.md` maps the task to the applicable rule files and stays concise. Every file in its `rules/` needs a row in the routing table. A test enforces this, because an unrouted rule is never loaded.
-- **`forge/rules/` holds only the `rs-toolkit.md` pointer.** Agents load it in every session, so never put authoring rules there.
+- **`content/rules/` holds only the `rs-toolkit.md` pointer.** Agents load it in every session, so never put authoring rules there.
 - **Example hygiene.** Agents imitate every `.plain` example. A bare-continuation example may appear only in a block labeled BAD, WRONG, `Before:` or `Too complex:`. In every other example each line is a valid `- ` list item, except in `***functional specs***`, where each functionality is a `# <func-id>` heading followed by a free-text body. See `bullet-continuation.md` and `func-specs.md` in the rules.
-- **Skills are narrow and chained.** Each `forge/skills/<name>/SKILL.md` has frontmatter with `name` (the directory name) and `description` (a `>-` block that ends in a "Use when…" trigger). Spec-touching skills invoke `load-plain-reference` first. Large or operational detail goes in the skill's `references/`. Only the three `implement-*-script` skills carry an `assets/` directory.
+- **Skills are narrow and chained.** Each `content/skills/<name>/SKILL.md` has frontmatter with `name` (the directory name) and `description` (a `>-` block that ends in a "Use when…" trigger). Spec-touching skills invoke `load-plain-reference` first. Large or operational detail goes in the skill's `references/`. Only the three `implement-*-script` skills carry an `assets/` directory.
 
 ### Section ownership
 
@@ -59,7 +59,7 @@ The regeneration engine reads each fact only from its owning section, so a mispl
 | `***test reqs***` | everything about `:ConformanceTests:` |
 | test plain file (`tests/<module>/<func-id>.plain`) | the conformance and acceptance scenarios of one functionality |
 
-For everything else about the `.plain` format, read the rules. For the authoring flow, read `forge/skills/forge-plain/SKILL.md`.
+For everything else about the `.plain` format, read the rules. For the authoring flow, read `content/skills/forge-plain/SKILL.md`.
 
 ## Generated output
 

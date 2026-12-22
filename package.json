@@ -29,7 +29,7 @@
     "bin/cli.mjs",
     "bin/python-tools.mjs",
     "bin/download-uv.mjs",
-    "forge"
+    "content"
   ],
   "scripts": {
     "build": "tsx bin/forge-build.ts",
