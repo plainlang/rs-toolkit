@@ -75,7 +75,7 @@ A :User: can edit a :Task: using :TaskModalSpec:.
 ## File location and path resolution
 - Paths are resolved against the directory that contains the `.plain` file passed to the renderer, not the directory where the renderer is run
 - This includes links inside imported and base modules — they resolve against that same directory, not against the directory the imported module itself lives in
-- A path that does not resolve there is then looked up in the `template-dir` directory (if configured), and last in the renderer's built-in template library
+- A path that does not resolve there is then looked up in the `template-dir` directory (if configured), and last in codeplain's built-in template library
 - Because the `.plain` file's own directory is the anchor, a render gives the same result from any working directory
 - Relative paths may traverse into parent directories — `[resource](../../resources/resource.md)` is valid — as long as they resolve to a file on disk
 - The conventional location is a `resources/` directory next to the `.plain` file

@@ -14,7 +14,7 @@ description: >-
 
 ## Why This Matters
 
-The renderer enforces a hard complexity limit: each functional spec must imply a **maximum of 200 changed lines of code**. If a spec exceeds this, the renderer rejects it with "Functional spec too complex!" and the spec must be broken down. Catching this before insertion saves a failed render cycle.
+There is a hard complexity limit: each functional spec must imply a **maximum of 200 changed lines of code**. If a spec exceeds this, codeplain rejects it with "Functional spec too complex!" and the spec must be broken down. Catching this before insertion saves a failed render cycle.
 
 ## Input
 

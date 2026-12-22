@@ -55,5 +55,5 @@ Run project scripts from the repository root, using the filenames configured for
   plain_modules/<module_name>/code plain_modules/<module_name>/tests/<func-id>
 ```
 
-The renderer resolves script arguments to absolute paths. Test scripts must treat input directories
+codeplain resolves script arguments to absolute paths. Test scripts must treat input directories
 as read-only and stage writes in their designated system-temporary working directory.
