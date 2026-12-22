@@ -24,10 +24,10 @@ conformance-tests-script: test_scripts/run_conformance_tests_<language>.<sh|ps1>
 prepare-environment-script: test_scripts/prepare_environment_<language>.<sh|ps1>
 ```
 
-Use `.sh` on macOS/Linux and `.ps1` on Windows, matching the generated testing scripts. Preserve any existing fields in a `config.yaml` being updated. Add `tests-folder: tests` next to `conformance-tests-script`, because the parser and the regeneration engine read test plain files only from the folders that key names. Add a `template_dir` field when any import modules or templates have been added, e.g.:
+Use `.sh` on macOS/Linux and `.ps1` on Windows, matching the generated testing scripts. Preserve any existing fields in a `config.yaml` being updated. Add `tests-folder: tests` next to `conformance-tests-script`, because the parser and the regeneration engine read test plain files only from the folders that key names. Add a `template-dir` field when any import modules or templates have been added, e.g.:
 
 ```yaml
-template_dir: template
+template-dir: template
 ```
 
 ## Topics (in order)
