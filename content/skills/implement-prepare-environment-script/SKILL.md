@@ -170,15 +170,15 @@ Notes:
 ### Bash specifics
 
 - **Shebang:** `#!/bin/bash`.
-- **File naming:** `prepare_environment_<lang>.sh`, placed in `assets/`.
+- **File naming:** `prepare_environment_<lang>.sh`, placed in `test_scripts/` of the target project.
 - **Argument:** `$1`.
-- **Make it executable:** `chmod +x assets/prepare_environment_<lang>.sh`.
+- **Make it executable:** `chmod +x test_scripts/prepare_environment_<lang>.sh`.
 - **`cd` failure check:** use the `cd ... 2>/dev/null` + `[ $? -ne 0 ]` pattern from the reference. Put the success log line *after* the failure check, not before — otherwise it lies on failure.
 
 ### PowerShell specifics
 
 - **No shebang.** Use a `param([Parameter(Mandatory=$true)][string]$BuildFolder)` block at the top instead.
-- **File naming:** `prepare_environment_<lang>.ps1`, placed in `assets/`.
+- **File naming:** `prepare_environment_<lang>.ps1`, placed in `test_scripts/` of the target project.
 - **Exit codes:** use `exit 69` etc. (PowerShell honors them just like Bash).
 - **Toolchain check:** prefer `Get-Command <tool> -ErrorAction SilentlyContinue` and, where a specific version is needed, parse the tool's `--version` output.
 - **Filesystem:** use `Test-Path`, `Remove-Item -Recurse -Force`, `New-Item -ItemType Directory`, `Copy-Item -Recurse`, `Set-Location`. Quote paths to handle spaces.
