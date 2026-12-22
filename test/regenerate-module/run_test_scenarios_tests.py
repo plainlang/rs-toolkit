@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Tests for forge/skills/regenerate-module/scripts/test_scenarios.py.
+# Tests for content/skills/regenerate-module/scripts/test_scenarios.py.
 #
 # Usage: python3 test/regenerate-module/run_test_scenarios_tests.py   (normally via test/regenerate-module/run_tests.py)
 # Exit:  0 all assertions passed, 1 something failed.
@@ -21,7 +21,7 @@ from harness import assert_rc, assert_stdout, bad, ok, read, run
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SCRIPT = os.path.join(ROOT, "forge", "skills", "regenerate-module", "scripts", "test_scenarios.py")
+SCRIPT = os.path.join(ROOT, "content", "skills", "regenerate-module", "scripts", "test_scenarios.py")
 FIXTURES = os.path.join(HERE, "fixtures")
 EXPECTED = os.path.join(HERE, "expected")
 

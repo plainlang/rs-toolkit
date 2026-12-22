@@ -46,7 +46,7 @@ const SIGNATURE_SKILLS = [
 // Without this, running the script from its own directory (the natural reading
 // of "node scripts/check-rs-toolkit-version.mjs") would scan the skill folder as if
 // it were a project root and report NONE while sitting inside a live install.
-// Returns null when running from the source repo, where forge/ is not an
+// Returns null when running from the source repo, where content/ is not an
 // install.
 function selfInstall() {
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +62,7 @@ function selfInstall() {
   };
   const agent = byDir[path.basename(dir)];
   if (!agent) return null;
-  // The source repo's forge/ dir also holds skills/, and ForgeCode's global
+  // The source repo's content/ dir also holds skills/, and ForgeCode's global
   // install is ~/forge — same basename. Only the source tree sits next to the
   // package's own package.json, so that is what separates them. Without this
   // guard, running from a checkout reports the repo as an unmanaged install.

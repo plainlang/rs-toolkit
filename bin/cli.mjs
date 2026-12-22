@@ -9,7 +9,7 @@ import { ensurePlainParser } from "./python-tools.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const pkgRoot = path.resolve(path.dirname(__filename), "..");
-const forgeDir = path.join(pkgRoot, "forge");
+const contentDir = path.join(pkgRoot, "content");
 
 // Agent name → the project-scope content directory rs-toolkit writes into.
 // These are the directories each tool actually loads skills from (verified
@@ -344,7 +344,7 @@ function writeContent(baseDir) {
   const files = [];
   for (const dir of CONTENT_DIRS) {
     const written = copyTreeTracked(
-      path.join(forgeDir, dir),
+      path.join(contentDir, dir),
       path.join(baseDir, dir),
     );
     const topLevel = new Set(written.map((rel) => rel.split(path.sep)[0]));

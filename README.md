@@ -245,10 +245,10 @@ The regeneration engine is updated together with rs-toolkit. If [codeplain](http
 
 ## Repository structure
 
-`forge/` is the single source of truth. The CLI copies it into the agent directory as it is. There is no build step.
+`content/` is the single source of truth. The CLI copies it into the agent directory as it is. There is no build step.
 
 ```
-forge/
+content/
   skills/                    # all skills, including the regeneration engine (regenerate-module)
   rules/                     # rs-toolkit.md, the pointer to load-plain-reference
 

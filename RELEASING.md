@@ -104,7 +104,7 @@ Two consequences worth knowing:
 
 - **Every merge permanently adds a version to npm.** Unpublishing is only possible within
   72 hours, so the registry accumulates one prerelease per merge. Add a `paths-ignore` to
-  the `push` trigger if that churn stops being worth it — only `bin/` and `forge/`
+  the `push` trigger if that churn stops being worth it — only `bin/` and `content/`
   reach the tarball, so docs-only and test-only merges publish nothing of substance.
 - **Re-running a merge's workflow is a no-op**, not a failure. The version is derived from
   the sha, so the job detects the version is already on npm and skips.
