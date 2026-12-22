@@ -2,7 +2,7 @@
 name: load-plain-reference
 description: >-
   Loads the applicable ***plain authoring rules and operational references for the current task.
-  Covers section ownership, concepts, func-ids, test plain files, modules, resources, integrations, rendering, and testing
+  Covers section ownership, concepts, func-ids, test plain files, modules, resources, integrations, regeneration, and testing
   without loading unrelated guidance. Use when authoring, editing, reviewing,
   or debugging .plain files, or before invoking another skill that reads or writes .plain content.
 ---
@@ -86,7 +86,7 @@ Authoring rules remain authoritative if a reference appears to conflict with the
 | Need | Reference |
 |---|---|
 | Project layout, source-of-truth model, or template inclusion | `references/project-model.md` |
-| Rendering order, generated artifacts, conformance workflow, or test scripts | `references/rendering-and-testing.md` |
+| Regeneration order, generated artifacts, conformance workflow, or test scripts | `references/regeneration-and-testing.md` |
 
 ## 5. Continue with the task
 

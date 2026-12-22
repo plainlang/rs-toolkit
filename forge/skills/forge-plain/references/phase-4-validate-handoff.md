@@ -1,6 +1,6 @@
 # Phase 4 — Validate and hand off
 
-Two halves. First **the agent** validates every spec with `plain-healthcheck` so the user never wastes a real render — or any debugging time — on a fixable static error. Only after that passes does the agent **hand off** the regeneration target (plus any side-channel commands) to the user.
+Two halves. First **the agent** validates every spec with `plain-healthcheck` so the user never wastes a real regeneration — or any debugging time — on a fixable static error. Only after that passes does the agent **hand off** the regeneration target (plus any side-channel commands) to the user.
 
 ## 4a. Identify the regeneration target
 
@@ -11,7 +11,7 @@ Find the **last module in the dependency chain** — the module that is not in a
 
 ## 4b. Build the final `config.yaml` with `init-config-file`
 
-Finalize the project's `config.yaml` file(s) before validation. Phase 3 may have written provisional entries as scripts were generated; **this** is where they are consolidated into the canonical form the renderer expects. Invoke the `init-config-file` skill. It:
+Finalize the project's `config.yaml` file(s) before validation. Phase 3 may have written provisional entries as scripts were generated; **this** is where they are consolidated into the canonical form the regeneration engine expects. Invoke the `init-config-file` skill. It:
 
 - enumerates every part of the project (one `config.yaml` per part — single-stack → root config; multi-part → one config per part),
 - assembles only the **valid** config keys,
@@ -23,7 +23,7 @@ If `init-config-file` stops because a precondition isn't met (e.g. a `prepare-en
 
 ## 4c. Validate the project with `plain-healthcheck`
 
-Run the `plain-healthcheck` skill — the single source of truth for "is this project ready to render?". Do **not** run its checks inline. It:
+Run the `plain-healthcheck` skill — the single source of truth for "is this project ready to regenerate?". Do **not** run its checks inline. It:
 
 - inventories every `.plain` module and identifies every top module,
 - validates every `config.yaml` (existence, parseability, script paths actually pointing at files in `test_scripts/`, no mixed stacks), and
