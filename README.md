@@ -219,7 +219,6 @@ The regeneration engine is updated together with rs-toolkit. If [codeplain](http
 |-------|-------------|
 | `plain-healthcheck` | Check that the project is ready to regenerate |
 | `analyze-func-specs` | Find conflicts in a batch of specs |
-| `analyze-2-func-specs` | Legacy: check two specs for a conflict |
 | `analyze-if-func-spec-too-complex` | Check a spec against the 200-line limit |
 | `break-down-func-spec` | Split a spec that is too complex |
 | `resolve-spec-conflict` | Resolve a conflict between two specs |
