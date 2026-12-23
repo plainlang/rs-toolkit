@@ -74,7 +74,7 @@ The integration's `.plain` module lives **inside the host codebase** (per the "a
 - **Do NOT add host files via the `add-resource` skill's default copy behavior** when that behavior would duplicate the file — point at the existing host path directly
 - **Never inline a host file's contents** into a spec
 - **Never describe a host symbol's shape from memory** — the regeneration engine reads the linked file's bytes at its host path and that is the source of truth
-- This still obeys the broader [`linked-resources.md`](linked-resources.md) rules: a directory is not a valid link, a URL is not a valid link, a binary other than a PNG or JPEG image is not a valid link. Only the *location* changes — host files live where the host put them, not under `resources/`
+- This still obeys the broader [`linked-resources.md`](../../load-plain-reference/rules/linked-resources.md) rules: a directory is not a valid link, a URL is not a valid link, a binary other than a PNG or JPEG image is not a valid link. Only the *location* changes — host files live where the host put them, not under `resources/`
 
 ### What still belongs under `resources/`
 
@@ -159,7 +159,7 @@ Before declaring an embedded integration done, in addition to the shared checkli
 
 ## Anti-patterns specific to embedded integrations
 
-- **Choosing a different language, framework, or dependency manager than the host.** The host stack is inherited; cross-stack base chains are forbidden by [`base-modules.md`](base-modules.md)
+- **Choosing a different language, framework, or dependency manager than the host.** The host stack is inherited; cross-stack base chains are forbidden by [`base-modules.md`](../../load-plain-reference/rules/base-modules.md)
 - **Redefining a host class under `plain_modules/`.** Reference the host symbol by FQN; let the regeneration engine import it
 - **Inlining a host base class body into the contract spec.** Reference the host file as a linked resource **at its original host-relative path** — do not inline its contents and do not copy it into `resources/`
 - **Copying host source files into `resources/host/` (or anywhere under `resources/`).** That creates a second source of truth that silently drifts from the host. Link the host file in place; the integration `.plain` module already lives inside the host codebase, so the path resolves naturally

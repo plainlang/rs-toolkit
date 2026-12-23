@@ -10,8 +10,6 @@ Read the pairs, not the prose: in each one, the GOOD block says everything the B
 
 The BAD blocks intentionally demonstrate the mistakes they name, including invalid syntax. Copy only from GOOD blocks.
 
-Integration specs fail in their own ways — over-precision, inlined contract data, and edge cases the provider's documentation invites. Those examples are in `concise-specs-integration-examples.md`.
-
 ## Padding around one fact
 
 BAD:
@@ -435,7 +433,64 @@ Each section now answers one question, and the definition, the mechanism, and th
 
 Use `resolve-section-ownership` to perform the split. It is not the same as splitting a functional spec that is simply too large — for that, run `analyze-if-func-spec-too-complex`, then `break-down-func-spec`.
 
-The most common single case of this is a functional spec that states a mechanism rather than a result — a retry schedule, a cache, a token refresh. `impl-reqs.md` owns HOW; a functional spec keeps what a caller observes. `concise-specs-integration-examples.md` works through several.
+The most common single case of this is a functional spec that states a mechanism rather than a result — a retry schedule, a cache, a token refresh. `impl-reqs.md` owns HOW; a functional spec keeps what a caller observes.
+
+## One operation fragmented into several specs
+
+A multi-step operation invites this: the author walks through its lifecycle (credential check, discovery call, request shape, paging) and each step becomes its own spec.
+
+BAD (four specs, one operation):
+
+```plain
+***definitions***
+
+- :ProviderApi: is the REST surface of the provider, defined by [resources/provider.openapi.yaml](resources/provider.openapi.yaml).
+
+- :Record: is an account record of :ProviderApi:.
+
+***functional specs***
+
+# fetch-requires-api-key
+A call to `fetch` fails before any request to :ProviderApi: is sent when `PROVIDER_API_KEY` is unset or empty.
+- The failure names `PROVIDER_API_KEY`.
+
+# fetch-reads-catalogue
+A call to `fetch` reads the field catalogue from :ProviderApi: once, before requesting any :Record:.
+- The catalogue yields the name of every field the account defines.
+- A call to `fetch` whose catalogue read fails requests no :Record: items.
+
+# fetch-requests-records
+A request for :Record: items from :ProviderApi: names every field in the catalogue and asks for at most 100 records.
+- Archived :Record: items are not requested.
+
+# fetch-pages-records
+A call to `fetch` requests pages until :ProviderApi: returns a response carrying no next-page cursor.
+- Each page after the first is requested with the cursor from the previous response.
+- The :Record: items of every page are carried forward together.
+```
+
+GOOD (one spec, with the result stated first):
+
+```plain
+***definitions***
+
+- :ProviderApi: is the REST surface of the provider, defined by [resources/provider.openapi.yaml](resources/provider.openapi.yaml).
+
+- :Record: is an account record of :ProviderApi:.
+
+- :RecordSource: is the component through which the integration reads :Record: items from :ProviderApi:.
+
+***functional specs***
+
+# fetch-records
+:RecordSource: `fetch()` returns every non-archived :Record: with every field :ProviderApi: defines, paging under [resources/pagination.yaml](resources/pagination.yaml).
+- :RecordSource: reads the field catalogue once per `fetch()`.
+- Each request asks for at most 100 :Record: items and excludes archived ones.
+- `fetch()` fails before any request when `PROVIDER_API_KEY` is unset or empty, naming it.
+- A failed catalogue read fails `fetch()` before any :Record: is requested.
+```
+
+Merging is not in tension with the complexity limit. Split a spec when it implies more than 200 changed lines of code (`analyze-if-func-spec-too-complex`, then `break-down-func-spec`); merge when several specs implement one operation that fits inside that budget. Fragment count is not a measure of size.
 
 ## Narrated scenarios
 

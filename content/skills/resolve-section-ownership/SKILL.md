@@ -52,7 +52,7 @@ The bullet, section, or `.plain` file to resolve.
 
 ## Worked examples
 
-`concise-specs-examples.md` (*Split one crowded bullet across its owning sections*) shows one bullet carrying four kinds of fact. `concise-specs-integration-examples.md` works through the mechanism-versus-result cases — retry policy, idempotency, auth — which are where this comes up most.
+`concise-specs-examples.md` (*Split one crowded bullet across its owning sections*) shows one bullet carrying four kinds of fact.
 
 ## Validation Checklist
 

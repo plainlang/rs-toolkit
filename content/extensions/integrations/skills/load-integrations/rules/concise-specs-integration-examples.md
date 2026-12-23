@@ -4,7 +4,9 @@ description: Worked BAD to GOOD examples of concise integration specs, where ove
 
 # Worked examples of concise integration specs
 
-`concise-specs.md` is the rule and `concise-specs-examples.md` is the general example bank. This file covers integration specs only, because they fail differently.
+`concise-specs.md` is the rule and `concise-specs-examples.md` is the general example bank. Both are in the `rules/` of the `load-plain-reference` skill, like every other rule file named here without a path, except `integrations.md`, which is next to this file. This file covers integration specs only, because they fail differently.
+
+The case integration work invites most, one operation split over several specs, is general: see *One operation fragmented into several specs* in `concise-specs-examples.md`.
 
 An integration is technically demanding, the provider's contract is large, and the author has the provider's documentation open while writing. The result is a spec that is *too precise*: status codes, field lists, retry arithmetic, and every edge case the API can produce, written out as prose bullets. It reads as rigorous and is unreviewable.
 
@@ -139,62 +141,6 @@ Every BAD bullet is true, and none of them is deleted — they are moved. The su
 What stays in the sections is only what gets built. A bullet stating provider behavior produces nothing when regenerated — the regeneration engine cannot build the provider, and no conformance test can assert a sentence that makes no claim about the integration. State instead what the integration does when the provider behaves that way.
 
 Note where the links hang: both artifacts attach to the :ProviderApi: concept, and everything else references the token. `linked-resources.md` requires each resource to be linked from exactly one place, so a second spec needing the contract cannot introduce a second, divergent reference to it.
-
-## One operation fragmented into several specs
-
-Integration work invites this: the author walks through the request lifecycle — credential check, discovery call, request shape, paging — and each step becomes its own spec.
-
-BAD — four specs, one operation:
-
-```plain
-***definitions***
-
-- :ProviderApi: is the REST surface of the provider, defined by [resources/provider.openapi.yaml](resources/provider.openapi.yaml).
-
-- :Record: is an account record of :ProviderApi:.
-
-***functional specs***
-
-# fetch-requires-api-key
-A call to `fetch` fails before any request to :ProviderApi: is sent when `PROVIDER_API_KEY` is unset or empty.
-- The failure names `PROVIDER_API_KEY`.
-
-# fetch-reads-catalogue
-A call to `fetch` reads the field catalogue from :ProviderApi: once, before requesting any :Record:.
-- The catalogue yields the name of every field the account defines.
-- A call to `fetch` whose catalogue read fails requests no :Record: items.
-
-# fetch-requests-records
-A request for :Record: items from :ProviderApi: names every field in the catalogue and asks for at most 100 records.
-- Archived :Record: items are not requested.
-
-# fetch-pages-records
-A call to `fetch` requests pages until :ProviderApi: returns a response carrying no next-page cursor.
-- Each page after the first is requested with the cursor from the previous response.
-- The :Record: items of every page are carried forward together.
-```
-
-GOOD — one spec, with the result stated first:
-
-```plain
-***definitions***
-
-- :ProviderApi: is the REST surface of the provider, defined by [resources/provider.openapi.yaml](resources/provider.openapi.yaml).
-
-- :Record: is an account record of :ProviderApi:.
-
-- :RecordSource: is the component through which the integration reads :Record: items from :ProviderApi:.
-
-***functional specs***
-
-# fetch-records
-:RecordSource: `fetch()` returns every non-archived :Record: with every field :ProviderApi: defines, paging under [resources/pagination.yaml](resources/pagination.yaml).
-- :RecordSource: reads the field catalogue once per `fetch()`.
-- `fetch()` fails before any request when `PROVIDER_API_KEY` is unset or empty, naming it.
-- A failed catalogue read fails `fetch()` before any :Record: is requested.
-```
-
-Merging is not in tension with the complexity limit. Split a spec when it implies more than 200 changed lines of code (`analyze-if-func-spec-too-complex`, then `break-down-func-spec`); merge when several specs implement one operation that fits inside that budget. Fragment count is not a measure of size.
 
 ## The auth flow narrated step by step
 

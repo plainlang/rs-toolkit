@@ -2,7 +2,7 @@
 name: load-plain-reference
 description: >-
   Loads the applicable ***plain authoring rules and operational references for the current task.
-  Covers section ownership, concepts, func-ids, test plain files, modules, resources, integrations, regeneration, and testing
+  Covers section ownership, concepts, func-ids, test plain files, modules, resources, regeneration, and testing
   without loading unrelated guidance. Use when authoring, editing, reviewing,
   or debugging .plain files, or before invoking another skill that reads or writes .plain content.
 ---
@@ -62,22 +62,12 @@ All paths are relative to this `SKILL.md`.
 For a whole-file review or a task spanning several sections, load the union of the applicable rule
 files. Do not load every rule by default.
 
-## 3. Load integration rules only for integration work
+## 3. Hand off integration specs
 
-For an integration spec, always read:
-
-- `rules/integrations.md`
-
-Then read the rule matching the integration shape:
-
-- Embedded integration: `rules/integration-embedded.md`
-- Standalone integration: `rules/integration-standalone.md`
-- Embedded integration test scripts: `rules/integration-embedded-testing.md`
-
-When drafting or trimming the wording of an integration spec, also read
-`rules/concise-specs-integration-examples.md`.
-
-Do not load integration rules for ordinary non-integration specs.
+An integration spec describes a module whose main job is to call a third-party or internal REST
+API, or to receive its webhooks. The rules for it ship as an optional extension. If the
+`load-integrations` skill is available and has not been invoked in this conversation, invoke it.
+Otherwise continue with the rules above.
 
 ## 4. Load operational references only when needed
 
