@@ -65,7 +65,7 @@ npx @plainlang/rs-toolkit install --agent claude --scope project
 
 ```
 <agent-dir>/
-  skills/                    # every rs-toolkit skill
+  skills/                    # every rs-toolkit skill, and the skills of the extensions you selected
   rules/rs-toolkit.md        # a short pointer to the load-plain-reference skill
   .rs-toolkit/manifest.json  # the list of files rs-toolkit wrote
 ```
@@ -98,6 +98,24 @@ npx @plainlang/rs-toolkit@latest update
 `update` also removes files that rs-toolkit no longer ships. It asks before it deletes each one. Pass `--yes` to skip the questions. Without a terminal and without `--yes`, nothing is deleted. It only ever removes files listed in the manifest, so your own skills and third-party skills are never touched.
 
 An old install without a manifest is refreshed without removing anything, and gets a manifest for later updates.
+
+### Extensions
+
+An extension is optional content that `install` leaves out unless you ask for it.
+
+| Extension | Adds |
+|-----------|------|
+| `integrations` | The `load-integrations` skill: authoring rules for REST API integration specs, embedded in a host codebase or standalone |
+
+```bash
+npx @plainlang/rs-toolkit@latest install --with integrations     # with a new install
+npx @plainlang/rs-toolkit@latest update --with integrations      # add it to existing installs
+npx @plainlang/rs-toolkit@latest update --without integrations   # remove it again
+```
+
+`update` keeps the extensions an install already has. `--with` and `--without` apply to every install that `update` finds. `--without` deletes the extension's files without asking, including ones you edited. `uninstall` removes extensions with everything else.
+
+The integration rules were part of the base install before they became an extension. `update` removes them from such an install and prints the command to get them back.
 
 ### Uninstall
 
@@ -242,14 +260,24 @@ The regeneration engine is updated together with rs-toolkit. If [codeplain](http
 | `load-plain-reference` | Load the authoring rules the current task needs |
 | `regenerate-module` | The built-in regeneration engine. Always run it through `regenerate` |
 
+### Extension: integrations
+
+Installed only with `--with integrations`.
+
+| Skill | Description |
+|-------|-------------|
+| `load-integrations` | Load the authoring rules for a REST API integration spec |
+
 ## Repository structure
 
-`content/` is the single source of truth. The CLI copies it into the agent directory as it is. There is no build step.
+`content/` is the single source of truth. The CLI copies `skills/` and `rules/` into the agent directory as they are, and an extension only when it is selected. There is no build step.
 
 ```
 content/
   skills/                    # all skills, including the regeneration engine (regenerate-module)
   rules/                     # rs-toolkit.md, the pointer to load-plain-reference
+  extensions/
+    integrations/skills/     # optional: load-integrations and its rules
 
 bin/
   cli.mjs                    # the CLI: install, update, uninstall
