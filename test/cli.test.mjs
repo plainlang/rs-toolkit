@@ -15,6 +15,9 @@ import {
   detectInstalls,
   SIGNATURE_SKILLS,
   hasInstallSignature,
+  listExtensions,
+  extensionFiles,
+  selectExtensions,
   agentsMdPath,
   agentsMdRulesGlob,
   isUpToDate,
@@ -37,6 +40,10 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(__filename), "..");
+// The skills directory of an extension, in the repository.
+function extensionSkillsDir(name) {
+  return path.join(repoRoot, "content", "extensions", name, "skills");
+}
 const CLI = path.join(repoRoot, "bin", "cli.mjs");
 
 // All temp dirs created during the run, cleaned up at the end.
@@ -116,6 +123,50 @@ describe("parseArgs", () => {
   });
 });
 
+describe("parseArgs extensions", () => {
+  test("collects --with and --without, repeated or comma-separated", () => {
+    const a = parseArgs(["update", "--with", "a,b", "--with", "c", "--without", "d"]);
+    assert.deepEqual(a.with, ["a", "b", "c"]);
+    assert.deepEqual(a.without, ["d"]);
+  });
+
+  test("leaves both unset when the flags are absent", () => {
+    const a = parseArgs(["install"]);
+    assert.equal(a.with, undefined);
+    assert.equal(a.without, undefined);
+  });
+
+  test("a flag with no value yields an empty name", () => {
+    assert.deepEqual(parseArgs(["install", "--with"]).with, [""]);
+  });
+
+  test("reads --flag=value like --flag value", () => {
+    const a = parseArgs(["install", "--with=a,b", "--agent=claude", "--without=c"]);
+    assert.deepEqual(a.with, ["a", "b"]);
+    assert.deepEqual(a.without, ["c"]);
+    assert.equal(a.agent, "claude");
+    assert.deepEqual(a._, ["install"]);
+  });
+});
+
+describe("selectExtensions", () => {
+  test("keeps installed extensions, adds --with, removes --without", () => {
+    assert.deepEqual(selectExtensions([], {}), []);
+    assert.deepEqual(selectExtensions(["integrations"], {}), ["integrations"]);
+    assert.deepEqual(selectExtensions([], { with: ["integrations"] }), ["integrations"]);
+    assert.deepEqual(
+      selectExtensions(["integrations"], { with: ["integrations"] }),
+      ["integrations"],
+    );
+    assert.deepEqual(selectExtensions(["integrations"], { without: ["integrations"] }), []);
+  });
+
+  test("drops an installed extension the package no longer ships", () => {
+    assert.deepEqual(selectExtensions(["gone", "integrations"], {}), ["integrations"]);
+    assert.deepEqual(selectExtensions(undefined, {}), []);
+  });
+});
+
 describe("toPosix", () => {
   test("normalizes OS separators to forward slashes", () => {
     assert.equal(toPosix(path.join("skills", "a", "b.md")), "skills/a/b.md");
@@ -182,21 +233,109 @@ describe("skills that use load-plain-reference", () => {
   // that relies on it carries the same gate: invoke it before touching .plain.
   const GATE =
     "**Load the rules first.** Before you read, edit, or write any `.plain` file, invoke the `load-plain-reference` skill and read the rule files it routes you to. Skip this only if `load-plain-reference` already ran in this conversation.";
-  const skillsDir = path.join(repoRoot, "content", "skills");
-  const users = fs
-    .readdirSync(skillsDir)
-    .filter((s) => !["load-plain-reference", "check-rs-toolkit-version"].includes(s))
-    .filter((s) => {
-      const p = path.join(skillsDir, s, "SKILL.md");
-      return fs.existsSync(p) && fs.readFileSync(p, "utf8").includes("load-plain-reference");
-    });
+  // Extension skills count too.
+  const users = [
+    path.join(repoRoot, "content", "skills"),
+    ...listExtensions().map((name) => extensionSkillsDir(name)),
+  ]
+    .filter((dir) => fs.existsSync(dir))
+    .flatMap((dir) => fs.readdirSync(dir).map((s) => path.join(dir, s)))
+    .filter(
+      (dir) =>
+        !["load-plain-reference", "check-rs-toolkit-version"].includes(path.basename(dir)),
+    )
+    .map((dir) => path.join(dir, "SKILL.md"))
+    .filter((p) => fs.existsSync(p) && fs.readFileSync(p, "utf8").includes("load-plain-reference"));
 
   test("open with the load-the-rules-first gate", () => {
     assert.ok(users.length > 0);
-    for (const s of users) {
-      const body = fs.readFileSync(path.join(skillsDir, s, "SKILL.md"), "utf8");
-      assert.ok(body.includes(GATE), `${s} does not carry the load-the-rules-first gate`);
+    assert.ok(users.some((p) => p.includes("load-integrations")));
+    for (const p of users) {
+      const body = fs.readFileSync(p, "utf8");
+      assert.ok(body.includes(GATE), `${p} does not carry the load-the-rules-first gate`);
     }
+  });
+});
+
+describe("extensions content", () => {
+  const coreSkills = fs.readdirSync(path.join(repoRoot, "content", "skills"));
+
+  test("ships the integrations extension", () => {
+    assert.deepEqual(listExtensions(), ["integrations"]);
+  });
+
+  test("an extension skill never takes the name of a core skill", () => {
+    for (const name of listExtensions()) {
+      for (const skill of fs.readdirSync(extensionSkillsDir(name))) {
+        assert.ok(!coreSkills.includes(skill), `${name}: ${skill} is also a core skill`);
+      }
+    }
+  });
+
+  test("each extension skill has frontmatter that names its directory", () => {
+    for (const name of listExtensions()) {
+      for (const skill of fs.readdirSync(extensionSkillsDir(name))) {
+        const body = fs.readFileSync(
+          path.join(extensionSkillsDir(name), skill, "SKILL.md"),
+          "utf8",
+        );
+        assert.match(body, new RegExp(`^---\nname: ${skill}\ndescription: >-\n`));
+      }
+    }
+  });
+
+  test("extensionFiles lists the files relative to the install dir", () => {
+    const files = extensionFiles("integrations");
+    assert.ok(files.includes("skills/load-integrations/SKILL.md"));
+    assert.ok(files.includes("skills/load-integrations/rules/integrations.md"));
+    assert.ok(files.every((rel) => rel.startsWith("skills/load-integrations/")));
+  });
+});
+
+describe("load-integrations content", () => {
+  const skillDir = path.join(extensionSkillsDir("integrations"), "load-integrations");
+  const skill = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
+
+  // Same contract as load-plain-reference: an unrouted rule is never read.
+  test("routes every rule file it ships", () => {
+    const rules = fs.readdirSync(path.join(skillDir, "rules")).filter((f) => f.endsWith(".md"));
+    assert.ok(rules.length > 0);
+    for (const rule of rules) {
+      assert.ok(skill.includes(`\`rules/${rule}\``), `rules/${rule} is not routed`);
+    }
+  });
+
+  test("routes only to rule files that exist", () => {
+    for (const [, rel] of skill.matchAll(/`(rules\/[^`]+\.md)`/g)) {
+      assert.ok(fs.existsSync(path.join(skillDir, rel)), `${rel} does not exist`);
+    }
+  });
+
+  // The base install must work without the extension: it names the skill, which
+  // an agent can check for, and never a file that may not be there.
+  test("core content names no integration rule file", () => {
+    const rules = fs.readdirSync(path.join(skillDir, "rules")).filter((f) => f.endsWith(".md"));
+    const walk = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)],
+      );
+    for (const dir of ["skills", "rules"]) {
+      for (const file of walk(path.join(repoRoot, "content", dir))) {
+        if (!file.endsWith(".md")) continue;
+        const body = fs.readFileSync(file, "utf8");
+        for (const rule of rules) {
+          assert.ok(!body.includes(rule), `${file} names ${rule}`);
+        }
+      }
+    }
+  });
+
+  test("load-plain-reference hands off to the skill by name", () => {
+    const router = fs.readFileSync(
+      path.join(repoRoot, "content", "skills", "load-plain-reference", "SKILL.md"),
+      "utf8",
+    );
+    assert.match(router, /If the\s+`load-integrations` skill is available/);
   });
 });
 
@@ -1170,6 +1309,326 @@ describe("cli update (integration)", () => {
     }
     assert.equal(fs.existsSync(path.join(base, ".plain-forge")), false);
     assert.equal(readManifest(base).oldBrand, undefined);
+  });
+});
+
+describe("cli extensions (integration)", () => {
+  const EXT_SKILL = path.join("skills", "load-integrations");
+  const EXT_RULE = "skills/load-integrations/rules/integrations.md";
+  const install = (project, home, extra = [], cli) =>
+    runCli(["install", "--agent", "claude", "--scope", "project", ...extra], {
+      cwd: project,
+      home,
+      cli,
+    });
+
+  test("install leaves the extension out by default", () => {
+    const project = mkTmp();
+    const res = install(project, mkTmp());
+    assert.equal(res.status, 0, res.stderr);
+    const base = path.join(project, ".claude");
+    assert.equal(fs.existsSync(path.join(base, EXT_SKILL)), false);
+    const manifest = readManifest(base);
+    assert.equal(manifest.extensions, undefined);
+    assert.ok(manifest.files.every((rel) => !rel.includes("integration")));
+    assert.doesNotMatch(res.stdout, /extensions:/);
+  });
+
+  test("install --with copies the extension and records it", () => {
+    const project = mkTmp();
+    const res = install(project, mkTmp(), ["--with", "integrations"]);
+    assert.equal(res.status, 0, res.stderr);
+    const base = path.join(project, ".claude");
+    assert.match(res.stdout, /extensions: integrations/);
+    const manifest = readManifest(base);
+    assert.deepEqual(manifest.extensions, ["integrations"]);
+    for (const rel of extensionFiles("integrations")) {
+      assert.ok(manifest.files.includes(rel), `${rel} is not in the manifest`);
+      assert.ok(fs.existsSync(path.join(base, rel)), `${rel} is not installed`);
+    }
+    // The extension skill is counted with the others.
+    const skillDirs = fs.readdirSync(path.join(repoRoot, "content", "skills")).length + 1;
+    assert.match(res.stdout, new RegExp(`skills:\\s+${skillDirs}\\b`));
+  });
+
+  // The source layout is one level deeper than the installed one, so the links
+  // out of the extension resolve only once it is installed.
+  test("links out of the installed extension resolve", () => {
+    const project = mkTmp();
+    install(project, mkTmp(), ["--with", "integrations"]);
+    const skillDir = path.join(project, ".claude", EXT_SKILL);
+    const files = [
+      path.join(skillDir, "SKILL.md"),
+      ...fs
+        .readdirSync(path.join(skillDir, "rules"))
+        .filter((f) => f.endsWith(".md"))
+        .map((f) => path.join(skillDir, "rules", f)),
+    ];
+    let checked = 0;
+    for (const file of files) {
+      const body = fs.readFileSync(file, "utf8");
+      for (const [, target] of body.matchAll(/\]\(([^)#]+)\)/g)) {
+        if (!/^(\.\.\/|examples\/)|\.md$/.test(target)) continue;
+        checked++;
+        assert.ok(
+          fs.existsSync(path.resolve(path.dirname(file), target)),
+          `${path.basename(file)}: ${target} does not resolve`,
+        );
+      }
+    }
+    assert.ok(checked > 0);
+  });
+
+  test("an unknown extension is refused with exit 2", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const res = install(project, home, ["--with", "nope"]);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /unknown extension "nope"\. valid: integrations/);
+    assert.equal(fs.existsSync(path.join(project, ".claude")), false);
+
+    const missing = install(project, home, ["--with"]);
+    assert.equal(missing.status, 2);
+
+    install(project, home);
+    const upd = runCli(["update", "--without", "nope"], { cwd: project, home });
+    assert.equal(upd.status, 2);
+    assert.match(upd.stderr, /unknown extension "nope"/);
+  });
+
+  test("install refuses --without, update refuses a name given to both flags", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const res = install(project, home, ["--without", "integrations"]);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /--without applies to "update" only/);
+
+    install(project, home);
+    const both = runCli(["update", "--with", "integrations", "--without", "integrations"], {
+      cwd: project,
+      home,
+    });
+    assert.equal(both.status, 2);
+    assert.match(both.stderr, /both --with and --without/);
+  });
+
+  test("update keeps an installed extension without the flag", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    install(project, home, ["--with", "integrations"]);
+    const base = path.join(project, ".claude");
+    ageManifest(base, "0.0.1");
+
+    const res = runCli(["update", "--yes"], { cwd: project, home });
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /extensions: integrations/);
+    assert.match(res.stdout, /pruned: 0/);
+    assert.deepEqual(readManifest(base).extensions, ["integrations"]);
+    assert.ok(fs.existsSync(path.join(base, EXT_RULE)));
+  });
+
+  test("update --with adds the extension to an up-to-date install", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const cli = releaseCli();
+    install(project, home, [], cli);
+    const base = path.join(project, ".claude");
+
+    const res = runCli(["update", "--with", "integrations"], { cwd: project, home, cli });
+    assert.equal(res.status, 0, res.stderr);
+    assert.doesNotMatch(res.stdout, /already up to date/);
+    assert.deepEqual(readManifest(base).extensions, ["integrations"]);
+    assert.ok(fs.existsSync(path.join(base, EXT_RULE)));
+
+    // Nothing left to change, so the next update is a no-op again.
+    const again = runCli(["update", "--with", "integrations"], { cwd: project, home, cli });
+    assert.match(again.stdout, /claude \(project\) is already up to date/);
+  });
+
+  test("update --without removes the extension files without a prompt", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const cli = releaseCli();
+    install(project, home, ["--with", "integrations"], cli);
+    const base = path.join(project, ".claude");
+    const mine = path.join(base, EXT_SKILL, "notes.md");
+    write(mine, "mine");
+
+    // No --yes and no terminal: a prompt answers "no", which would keep the files.
+    const res = runCli(["update", "--without", "integrations"], { cwd: project, home, cli });
+    assert.equal(res.status, 0, res.stderr);
+    const manifest = readManifest(base);
+    assert.equal(manifest.extensions, undefined);
+    assert.ok(manifest.files.every((rel) => !rel.includes("load-integrations")));
+    for (const rel of extensionFiles("integrations")) {
+      assert.equal(fs.existsSync(path.join(base, rel)), false, `${rel} survived`);
+    }
+    // A file the user added next to the extension is not ours to delete.
+    assert.equal(fs.existsSync(mine), true);
+    assert.ok(fs.existsSync(path.join(base, "skills", "forge-plain")));
+  });
+
+  test("update --without can be rerun after a failed removal", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const cli = releaseCli();
+    install(project, home, [], cli);
+    const base = path.join(project, ".claude");
+    // What a failed removal leaves: the file, tracked, with no extension recorded.
+    write(path.join(base, EXT_RULE), "left behind");
+    const { version } = readManifest(base);
+    ageManifest(base, version, [EXT_RULE]);
+
+    const res = runCli(["update", "--without", "integrations"], { cwd: project, home, cli });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(fs.existsSync(path.join(base, EXT_SKILL)), false);
+    assert.ok(!readManifest(base).files.includes(EXT_RULE));
+
+    const again = runCli(["update", "--without", "integrations"], { cwd: project, home, cli });
+    assert.match(again.stdout, /claude \(project\) is already up to date/);
+  });
+
+  test("update prunes integration rules of an older install and says how to keep them", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    install(project, home);
+    const base = path.join(project, ".claude");
+    const old = [
+      "skills/load-plain-reference/rules/integrations.md",
+      "skills/load-plain-reference/rules/integration-embedded.md",
+    ];
+    for (const rel of old) write(path.join(base, rel), "old");
+    ageManifest(base, "0.0.1", old);
+
+    const res = runCli(["update", "--yes"], { cwd: project, home });
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /now the optional "integrations" extension/);
+    assert.match(res.stdout, /update --with integrations/);
+    for (const rel of old) assert.equal(fs.existsSync(path.join(base, rel)), false);
+    assert.equal(readManifest(base).extensions, undefined);
+
+    // With the extension selected the hint is not shown.
+    for (const rel of old) write(path.join(base, rel), "old");
+    ageManifest(base, "0.0.1", old);
+    const kept = runCli(["update", "--yes", "--with", "integrations"], { cwd: project, home });
+    assert.equal(kept.status, 0, kept.stderr);
+    assert.doesNotMatch(kept.stdout, /now the optional/);
+    assert.ok(fs.existsSync(path.join(base, EXT_RULE)));
+    for (const rel of old) assert.equal(fs.existsSync(path.join(base, rel)), false);
+  });
+
+  test("install accepts --with=name", () => {
+    const project = mkTmp();
+    const res = install(project, mkTmp(), ["--with=integrations"]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(readManifest(path.join(project, ".claude")).extensions, ["integrations"]);
+  });
+
+  test("install checks the extension name before it prompts", () => {
+    // No --agent: the agent prompt would come first.
+    const res = runCli(["install", "--with", "nope"], { cwd: mkTmp(), home: mkTmp() });
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /unknown extension "nope"/);
+    assert.doesNotMatch(res.stdout, /Which agent/);
+  });
+
+  test("update --without also removes extension files the package no longer ships", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const cli = releaseCli();
+    install(project, home, ["--with", "integrations"], cli);
+    const base = path.join(project, ".claude");
+    // A rule an earlier release shipped in the extension, since renamed.
+    const renamed = "skills/load-integrations/rules/old-name.md";
+    write(path.join(base, renamed), "old");
+    ageManifest(base, "1.2.3", [renamed]);
+
+    // No --yes and no terminal: a prompt would keep the file.
+    const res = runCli(["update", "--without", "integrations"], { cwd: project, home, cli });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(fs.existsSync(path.join(base, "skills", "load-integrations")), false);
+    assert.ok(!readManifest(base).files.includes(renamed));
+  });
+
+  test("update keeps the extensions of an install made by plain-forge", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const cli = releaseCli();
+    install(project, home, ["--with", "integrations"], cli);
+    const base = path.join(project, ".claude");
+    makeOldBrandInstall(base);
+
+    const res = runCli(["update", "--yes"], { cwd: project, home, cli });
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(readManifest(base).extensions, ["integrations"]);
+    assert.ok(fs.existsSync(path.join(base, EXT_RULE)));
+  });
+
+  test("an older CLI does not change the extensions of a newer install", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    const cli = releaseCli();
+    install(project, home, [], cli);
+    const base = path.join(project, ".claude");
+    ageManifest(base, "9.0.0");
+
+    const res = runCli(["update", "--with", "integrations"], { cwd: project, home, cli });
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /installed by a newer rs-toolkit \(v9\.0\.0\)/);
+    assert.match(res.stdout, /@latest update --with integrations$/m);
+    const manifest = readManifest(base);
+    assert.equal(manifest.version, "9.0.0");
+    assert.equal(manifest.extensions, undefined);
+    assert.equal(fs.existsSync(path.join(base, EXT_SKILL)), false);
+  });
+
+  test("the hint covers the layout of releases up to 1.0.23, once", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    install(project, home);
+    const base = path.join(project, ".claude");
+    const old = ["rules/integrations.md", "skills/load-plain-reference/rules/integrations.md"];
+    for (const rel of old) write(path.join(base, rel), "old");
+    ageManifest(base, "0.0.1", old);
+
+    const res = runCli(["update", "--yes"], { cwd: project, home });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout.match(/now the optional "integrations" extension/g).length, 1);
+    for (const rel of old) assert.equal(fs.existsSync(path.join(base, rel)), false);
+  });
+
+  test("no hint on an install that never had the integration rules", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    install(project, home);
+    ageManifest(path.join(project, ".claude"), "0.0.1");
+
+    const res = runCli(["update", "--yes"], { cwd: project, home });
+    assert.equal(res.status, 0, res.stderr);
+    assert.doesNotMatch(res.stdout, /now the optional/);
+  });
+
+  test("no hint when the same run removes the extension", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    install(project, home, ["--with", "integrations"]);
+    const base = path.join(project, ".claude");
+    const old = ["skills/load-plain-reference/rules/integrations.md"];
+    for (const rel of old) write(path.join(base, rel), "old");
+    ageManifest(base, "0.0.1", old);
+
+    const res = runCli(["update", "--yes", "--without", "integrations"], { cwd: project, home });
+    assert.equal(res.status, 0, res.stderr);
+    assert.doesNotMatch(res.stdout, /now the optional/);
+  });
+
+  test("uninstall removes the extension with the rest", () => {
+    const project = mkTmp();
+    const home = mkTmp();
+    install(project, home, ["--with", "integrations"]);
+    const res = runCli(["uninstall", "--agent", "claude"], { cwd: project, home });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(fs.existsSync(path.join(project, ".claude")), false);
   });
 });
 
