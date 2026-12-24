@@ -43,6 +43,9 @@ testExit("source that is a file exits 1", 1, path.join(src, "a.txt"), fresh);
 testExit("no args exits 2", 2);
 testExit("one arg exits 2", 2, src);
 testExit("three args exit 2", 2, src, fresh, fresh);
+testExit("an abbreviated option exits 2", 2, "--mir", src, fresh);
+testExit("an unknown option exits 2", 2, "--force", src, fresh);
+testExit("--help exits 0", 0, "--help");
 
 // 5. --mirror: what the source does not hold is deleted, the rest is overwritten.
 const mirror = path.join(tmp, "mirror");
@@ -112,3 +115,15 @@ if (!canLink) {
     "not ours\n",
   );
 }
+
+// 10. Overlapping folders are refused without --mirror too, before anything is created.
+const nested = path.join(src, "sub", "new", "deep");
+testExit("copy onto the source itself exits 1", 1, src, src);
+testExit("copy into a folder of the source exits 1", 1, src, path.join(src, "sub"));
+testExit("copy into a parent of the source exits 1", 1, src, tmp);
+testExit("copy into a missing folder of the source exits 1", 1, src, nested);
+testExit("mirror into a missing folder of the source exits 1", 1, "--mirror", src, nested);
+test("overlapping folders create nothing in the source", () => {
+  assert.deepEqual(fs.readdirSync(src).sort(), ["a.txt", "sub"]);
+  assert.deepEqual(fs.readdirSync(path.join(src, "sub")), ["b.txt"]);
+});
