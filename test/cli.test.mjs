@@ -522,6 +522,17 @@ describe("deleteInstalledFile + removeEmptyDirsUpward", () => {
     assert.equal(fs.existsSync(base), true);
   });
 
+  test("refuses a path outside base", () => {
+    const root = mkTmp();
+    const base = path.join(root, ".claude");
+    const victim = path.join(root, "victim.txt");
+    write(victim);
+    for (const rel of ["../victim.txt", "skills/load-integrations/../../../victim.txt"]) {
+      assert.equal(deleteInstalledFile(base, rel), false);
+    }
+    assert.equal(fs.existsSync(victim), true);
+  });
+
   test("stops at a non-empty directory and never touches base", () => {
     const base = mkTmp();
     write(path.join(base, "skills", "a", "x.md"));
