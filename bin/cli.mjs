@@ -35,6 +35,19 @@ const SCOPES = ["project", "global"];
 
 // Subfolders rs-toolkit writes under an agent directory.
 const CONTENT_DIRS = ["skills", "rules", "docs"];
+// Optional content, one directory per extension. An extension mirrors the
+// content layout (content/extensions/<name>/skills/...) and is copied only
+// when the user selects it with --with. Its files are recorded in the manifest
+// like any other, and the manifest lists the selected extensions so `update`
+// keeps them.
+const extensionsDir = path.join(contentDir, "extensions");
+// Files that left the base install for an extension. `update` prunes them like
+// any removed file, and says how to get the content back.
+// The second path is where releases up to 1.0.23 kept the rules.
+const MOVED_TO_EXTENSION = {
+  "skills/load-plain-reference/rules/integrations.md": "integrations",
+  "rules/integrations.md": "integrations",
+};
 // Manifest recording exactly which files this package installed, so `update`
 // can prune our own stale files without touching user or third-party content.
 const MANIFEST_REL = path.join(".rs-toolkit", "manifest.json");
@@ -123,12 +136,16 @@ Install options:
   --agent <claude|codex|copilot|forgecode|opencode|universal>
                                                Target agent layout
   --scope <project|global>                     Install into cwd or $HOME
+  --with <extension>                           Also install an optional extension
+                                               (repeatable, or comma-separated)
   --skip-plain-parser                          Don't install plain-parser (and uv)
   -h, --help                                   Show this help
 
 Update options:
   -y, --yes                                    Remove deprecated files without
                                                confirming each one
+  --with <extension>                           Add an extension to every install
+  --without <extension>                        Remove an extension from every install
   --skip-plain-parser                          Don't upgrade plain-parser
 
 Uninstall options:
@@ -140,7 +157,9 @@ Uninstall options:
 Examples:
   npx @plainlang/rs-toolkit install --agent claude --scope project
   npx @plainlang/rs-toolkit install --agent universal --scope global
+  npx @plainlang/rs-toolkit install --agent claude --scope project --with integrations
   npx @plainlang/rs-toolkit update
+  npx @plainlang/rs-toolkit update --with integrations
   npx @plainlang/rs-toolkit update --yes
   npx @plainlang/rs-toolkit uninstall
   npx @plainlang/rs-toolkit uninstall --agent claude --scope global
@@ -152,17 +171,33 @@ Examples:
 "update" upgrade a plain-parser that is too old.
 "update" auto-detects installs and prunes only files rs-toolkit wrote
 (confirming each removal), leaving your own and third-party skills untouched.
+Extensions are optional and never installed by default. "update" keeps the
+extensions an install already has. Available: ${listExtensions().join(", ") || "none"}.
 "uninstall" deletes exactly the files recorded in the install manifest, then
 the manifest itself; an install with no manifest is reported and left in place.`);
 }
 
+// The names in one --with / --without value: "a,b" → ["a", "b"]. A missing
+// value yields one empty name, which checkExtensionArgs rejects.
+function splitNames(value) {
+  return String(value ?? "").split(",").map((name) => name.trim());
+}
+
 function parseArgs(argv) {
+  // "--flag=value" is read as "--flag value".
+  argv = argv.flatMap((a) => {
+    const eq = /^--[a-z-]+=/.test(a) ? a.indexOf("=") : -1;
+    return eq === -1 ? [a] : [a.slice(0, eq), a.slice(eq + 1)];
+  });
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--agent") out.agent = argv[++i];
     else if (a === "--scope") out.scope = argv[++i];
     else if (a === "-y" || a === "--yes") out.yes = true;
+    else if (a === "--with") (out.with ??= []).push(...splitNames(argv[++i]));
+    else if (a === "--without")
+      (out.without ??= []).push(...splitNames(argv[++i]));
     else if (a === "--skip-plain-parser") out.skipPlainParser = true;
     else if (a === "-h" || a === "--help") out.help = true;
     else out._.push(a);
@@ -339,19 +374,100 @@ function copyTreeTracked(srcDir, destDir) {
 // is the number of top-level items in that dir — i.e. the number of skills
 // (each a directory) or rules, not the total file count, since a single skill
 // can span several files.
-function writeContent(baseDir) {
+// The content of each selected extension is copied over the same dirs.
+function writeContent(baseDir, extensions = []) {
   const counts = {};
   const files = [];
+  const roots = [
+    contentDir,
+    ...extensions.map((name) => path.join(extensionsDir, name)),
+  ];
   for (const dir of CONTENT_DIRS) {
-    const written = copyTreeTracked(
-      path.join(contentDir, dir),
-      path.join(baseDir, dir),
-    );
-    const topLevel = new Set(written.map((rel) => rel.split(path.sep)[0]));
+    const topLevel = new Set();
+    for (const root of roots) {
+      const written = copyTreeTracked(
+        path.join(root, dir),
+        path.join(baseDir, dir),
+      );
+      for (const rel of written) {
+        topLevel.add(rel.split(path.sep)[0]);
+        files.push(path.join(dir, rel));
+      }
+    }
     counts[dir] = topLevel.size;
-    for (const rel of written) files.push(path.join(dir, rel));
   }
   return { counts, files };
+}
+
+// Names of the extensions this package ships, sorted.
+function listExtensions() {
+  if (!fs.existsSync(extensionsDir)) return [];
+  return fs
+    .readdirSync(extensionsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+// The files an extension installs, each relative to the install dir, in POSIX
+// form. Nothing is copied.
+function extensionFiles(name) {
+  const files = [];
+  const walk = (abs, rel) => {
+    if (fs.statSync(abs).isDirectory()) {
+      for (const entry of fs.readdirSync(abs)) {
+        walk(path.join(abs, entry), `${rel}/${entry}`);
+      }
+    } else {
+      files.push(rel);
+    }
+  };
+  for (const dir of CONTENT_DIRS) {
+    const abs = path.join(extensionsDir, name, dir);
+    if (fs.existsSync(abs)) walk(abs, dir);
+  }
+  return files;
+}
+
+// The top-level entries an extension owns in the install dir, in POSIX form,
+// such as "skills/load-integrations". A file under one of them belongs
+// to the extension even when a later release no longer ships it.
+function extensionRoots(name) {
+  return [...new Set(extensionFiles(name).map((rel) => rel.split("/").slice(0, 2).join("/")))];
+}
+
+// Validate the --with / --without names. Exits 2 on a name this package does
+// not ship, and on a name given to both flags.
+function checkExtensionArgs(args) {
+  const available = listExtensions();
+  const requested = [...(args.with ?? []), ...(args.without ?? [])];
+  for (const name of requested) {
+    if (!available.includes(name)) {
+      console.error(
+        `unknown extension "${name}". valid: ${available.join(", ") || "none"}`,
+      );
+      process.exit(2);
+    }
+  }
+  const both = (args.with ?? []).find((name) =>
+    (args.without ?? []).includes(name),
+  );
+  if (both) {
+    console.error(`extension "${both}" is given to both --with and --without.`);
+    process.exit(2);
+  }
+}
+
+// The extensions an install ends up with: the ones it already has and this
+// package still ships, plus --with, minus --without. Sorted, no duplicates.
+function selectExtensions(installed, args) {
+  const available = listExtensions();
+  const selected = new Set(
+    (installed ?? []).filter((name) => available.includes(name)),
+  );
+  for (const name of args.with ?? []) selected.add(name);
+  for (const name of args.without ?? []) selected.delete(name);
+  return [...selected].sort();
 }
 
 // Absolute install directory for an agent in a given scope. Global scope roots
@@ -748,7 +864,7 @@ function removeOldManifest(baseDir) {
   removeEmptyDirsUpward(path.dirname(target), baseDir);
 }
 
-function writeManifest(baseDir, files, agent) {
+function writeManifest(baseDir, files, agent, extensions = []) {
   const target = manifestPathFor(baseDir);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   // `agent` records which agent layout produced this install. It matters when
@@ -758,6 +874,7 @@ function writeManifest(baseDir, files, agent) {
     name: "rs-toolkit",
     version: readPkgVersion(),
     ...(agent ? { agent } : {}),
+    ...(extensions.length ? { extensions: [...extensions].sort() } : {}),
     files: files.map(toPosix).sort(),
   };
   fs.writeFileSync(target, JSON.stringify(manifest, null, 2) + "\n");
@@ -793,6 +910,8 @@ function collectPruneCandidates(baseDir, oldFiles, newFiles) {
 
 function deleteInstalledFile(baseDir, rel) {
   const target = path.join(baseDir, rel);
+  // A tampered manifest must not reach files outside the install.
+  if (!target.startsWith(baseDir + path.sep)) return false;
   try {
     fs.rmSync(target, { force: true });
     removeEmptyDirsUpward(path.dirname(target), baseDir);
@@ -832,6 +951,13 @@ function detectInstalls() {
 async function cmdInstall(args) {
   printBanner();
 
+  // Checked before any prompt, so a wrong name costs no answers.
+  if (args.without) {
+    console.error(`--without applies to "update" only.`);
+    process.exit(2);
+  }
+  checkExtensionArgs(args);
+
   let agent = args.agent;
   if (!agent) agent = await promptChoice("Which agent ?", Object.keys(AGENTS));
   if (!Object.hasOwn(AGENTS, agent)) {
@@ -848,6 +974,8 @@ async function cmdInstall(args) {
     process.exit(2);
   }
 
+  const extensions = selectExtensions([], args);
+
   const baseDir = resolveBaseDir(agent, scope);
 
   const alreadyInstalled =
@@ -858,14 +986,15 @@ async function cmdInstall(args) {
     process.exit(1);
   }
 
-  const { counts, files } = writeContent(baseDir);
-  writeManifest(baseDir, files, agent);
+  const { counts, files } = writeContent(baseDir, extensions);
+  writeManifest(baseDir, files, agent, extensions);
 
   console.log(`installed into ${baseDir}`);
   console.log(`  skills: ${counts.skills}`);
   console.log(`  rules:  ${counts.rules}`);
   // No docs ship today; the line comes back on its own if they ever do.
   if (counts.docs) console.log(`  docs:   ${counts.docs}`);
+  if (extensions.length) console.log(`  extensions: ${extensions.join(", ")}`);
   wireRules(agent, scope);
   if (!args.skipPlainParser) ensurePlainParser();
   console.log();
@@ -874,6 +1003,7 @@ async function cmdInstall(args) {
 
 async function cmdUpdate(args) {
   printBanner();
+  checkExtensionArgs(args);
 
   const installs = detectInstalls();
   if (installs.length === 0) {
@@ -895,9 +1025,43 @@ async function cmdUpdate(args) {
     // written for it at the end of this iteration (see writeManifest below).
     // An install from before the rename is always refreshed too, whatever its
     // version: its content and manifest have to move to the current names.
+    // A changed extension selection is a reason to refresh too.
+    const oldExtensions = [...(inst.manifest?.extensions ?? [])].sort();
+    const extensions = selectExtensions(oldExtensions, args);
+    const oldFiles = inst.manifest?.files ?? [];
+    // Files of an extension removed with --without go without a prompt: the
+    // flag is the confirmation.
+    const droppedRoots = (args.without ?? []).flatMap(extensionRoots);
+    const isDropped = (rel) =>
+      droppedRoots.some((root) => rel.startsWith(`${root}/`));
+    // Files a failed --without left behind count as a change, so it can be rerun.
+    const sameExtensions =
+      oldExtensions.join() === extensions.join() &&
+      !collectPruneCandidates(inst.baseDir, oldFiles, []).some(isDropped);
+    // Changing the selection rewrites all content, so an older CLI would
+    // downgrade a newer install. A plain update already leaves it alone.
+    if (
+      hasManifest &&
+      !sameExtensions &&
+      inst.manifest.version !== DEV_VERSION &&
+      version !== DEV_VERSION &&
+      compareVersions(version, inst.manifest.version) === -1
+    ) {
+      console.log(
+        `${inst.agent} (${inst.scope}) was installed by a newer rs-toolkit (v${inst.manifest.version}). Its extensions are unchanged. Run instead:`,
+      );
+      const flags = ["with", "without"]
+        .filter((flag) => args[flag]?.length)
+        .map((flag) => ` --${flag} ${args[flag].join(",")}`)
+        .join("");
+      console.log(`  npx @plainlang/rs-toolkit@latest update${flags}`);
+      console.log();
+      continue;
+    }
     if (
       hasManifest &&
       !inst.manifest.oldBrand &&
+      sameExtensions &&
       isUpToDate(inst.manifest.version, version)
     ) {
       console.log(
@@ -907,14 +1071,25 @@ async function cmdUpdate(args) {
       continue;
     }
 
-    const oldFiles = inst.manifest?.files ?? [];
-    const { counts, files } = writeContent(inst.baseDir);
+    const { counts, files } = writeContent(inst.baseDir, extensions);
 
     console.log(`updated ${inst.agent} (${inst.scope}) → ${inst.baseDir}`);
     console.log(
       `  skills: ${counts.skills}  rules: ${counts.rules}` +
         (counts.docs ? `  docs: ${counts.docs}` : ""),
     );
+    if (extensions.length) console.log(`  extensions: ${extensions.join(", ")}`);
+    const hinted = new Set();
+    for (const [rel, name] of Object.entries(MOVED_TO_EXTENSION)) {
+      if (!oldFiles.includes(rel)) continue;
+      if (extensions.includes(name) || (args.without ?? []).includes(name)) continue;
+      if (hinted.has(name)) continue;
+      hinted.add(name);
+      console.log(
+        `  The ${name} rules are now the optional "${name}" extension. To keep them, run:`,
+      );
+      console.log(`    npx @plainlang/rs-toolkit update --with ${name}`);
+    }
     // Re-assert rules wiring (opencode.json / AGENTS.md) — installs from before
     // this feature lack it; the merge is idempotent for those that already have
     // it, and refreshes the glob if the layout changed.
@@ -928,8 +1103,16 @@ async function cmdUpdate(args) {
       console.log(`  pruned: skipped (no manifest from prior install)`);
     } else {
       const candidates = collectPruneCandidates(inst.baseDir, oldFiles, files);
+      // Record the new files before the first prompt, so an interrupted run
+      // leaves nothing on disk that the manifest does not know.
+      writeManifest(inst.baseDir, files.concat(candidates), inst.agent, extensions);
       let pruned = 0;
       for (const rel of candidates) {
+        if (isDropped(rel)) {
+          if (deleteInstalledFile(inst.baseDir, rel)) pruned++;
+          else kept.push(rel);
+          continue;
+        }
         console.log(
           `  The file corresponds to an rs-toolkit file that has been deprecated or removed:`,
         );
@@ -950,7 +1133,7 @@ async function cmdUpdate(args) {
 
     // Manifest reflects what's actually on disk: the fresh files plus any
     // deprecated files the user chose to keep.
-    writeManifest(inst.baseDir, files.concat(kept), inst.agent);
+    writeManifest(inst.baseDir, files.concat(kept), inst.agent, extensions);
     removeOldManifest(inst.baseDir);
     console.log();
     updated++;
@@ -1180,6 +1363,10 @@ export {
   isUpToDate,
   copyTreeTracked,
   writeContent,
+  listExtensions,
+  extensionFiles,
+  extensionRoots,
+  selectExtensions,
   resolveBaseDir,
   opencodeConfigPath,
   opencodeRulesGlob,

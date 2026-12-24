@@ -7,7 +7,7 @@ Guidance for AI agents working in this repository.
 `rs-toolkit` is the npm package `@plainlang/rs-toolkit`. It has two halves:
 
 1. **The installer CLI** (`bin/cli.mjs`): `npx @plainlang/rs-toolkit install|update|uninstall`.
-2. **The product** under `content/`: AI-agent skills and rules that teach an agent to author and maintain `***plain` spec files. The CLI copies `content/` verbatim into an agent directory. There is no build step and no generated output.
+2. **The product** under `content/`: AI-agent skills and rules that teach an agent to author and maintain `***plain` spec files. The CLI copies `content/skills/` and `content/rules/` verbatim into an agent directory, and `content/extensions/<name>/` only when the user selects that extension. There is no build step and no generated output.
 
 `content/skills/regenerate-module/` holds the rs-toolkit regeneration engine. It is an internal skill (`user-invocable: false`) and `regenerate` is its only entry point.
 
@@ -34,14 +34,16 @@ Invariants:
 - **install** never overwrites an existing install. It exits 1 and the user runs `update`.
 - **update** prunes only files recorded in the install manifest. It never touches the user's own or third-party files.
 - **uninstall** deletes only the files in the manifest. It refuses an install that has no manifest.
+- **Extensions are never installed by default.** `install --with <name>` copies one, the manifest records it in `extensions`, and `update` keeps it until `update --without <name>`.
 - Installing plain-parser (`bin/python-tools.mjs`, `bin/download-uv.mjs`) never fails the install. Integration tests always pass `--skip-plain-parser`.
 
 ## Editing `content/`
 
 Everything under `content/` is instructional text that an agent reads, not code. The one exception is `content/skills/regenerate-module/scripts/`.
 
-- **`content/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule, section-ownership rule, constraint and canonical example belongs in a rule file there. Do not repeat authoring guidance in skills or skill references.
+- **`content/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule, section-ownership rule, constraint and canonical example belongs in a rule file there. Do not repeat authoring guidance in skills or skill references. The one exception is the rules of an extension, described below.
 - **`load-plain-reference` is a router.** Its `SKILL.md` maps the task to the applicable rule files and stays concise. Every file in its `rules/` needs a row in the routing table. A test enforces this, because an unrouted rule is never loaded.
+- **An extension is optional content.** `content/extensions/<name>/` mirrors the layout of `content/`. `integrations` ships the `load-integrations` skill, a router like `load-plain-reference` whose own `rules/` is the source of truth for REST API integration specs. Core content must work without it: name the skill ("if `load-integrations` is available") and never one of its files. An extension may link to core rules, as `../../load-plain-reference/rules/<file>.md`. That path resolves once installed, not in the repository.
 - **`content/rules/` holds only the `rs-toolkit.md` pointer.** Agents load it in every session, so never put authoring rules there.
 - **Example hygiene.** Agents imitate every `.plain` example. A bare-continuation example may appear only in a block labeled BAD, WRONG, `Before:` or `Too complex:`. In every other example each line is a valid `- ` list item, except in `***functional specs***`, where each functionality is a `# <func-id>` heading followed by a free-text body. See `bullet-continuation.md` and `func-specs.md` in the rules.
 - **Skills are narrow and chained.** Each `content/skills/<name>/SKILL.md` has frontmatter with `name` (the directory name) and `description` (a `>-` block that ends in a "Use when…" trigger). Spec-touching skills invoke `load-plain-reference` first. Large or operational detail goes in the skill's `references/`. Only the three `implement-*-script` skills carry an `assets/` directory.
