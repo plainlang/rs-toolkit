@@ -20,18 +20,13 @@ When starting each step or substep, report with a message "Starting Step <Step_I
 
 Do every step yourself. Never hand any step to a subagent, Agent/Task tool or workflow. Module count or spec size are not exceptions.
 
-## Step 0: Python interpreter
+## Step 0: Skill folder and Node
 
 `<skill_folder>` is the absolute path of the directory holding this `SKILL.md`. Resolve it now and reuse it everywhere in this skill where `<skill_folder>` is used:
   * On Claude Code it is `${CLAUDE_SKILL_DIR}`; on other agents derive it from the location this skill was loaded from.
   * Never reach a file inside this skill by a relative path.
 
-`<python>` is required Python 3.8 or newer. Resolve it now and reuse it everywhere in this skill where `<python>` is used. Try these candidates one at a time, in this order, and stop at the first one whose output contains a `python:` line - its interpreter is `<python>`. Do not run the remaining candidates once one has succeeded, and do not run them in parallel:
-1. `python3 -c "import sys; sys.version_info >= (3, 8) and print('python: %d.%d.%d' % sys.version_info[:3])"`
-2. `py -3 -c "import sys; sys.version_info >= (3, 8) and print('python: %d.%d.%d' % sys.version_info[:3])"`
-3. `python -c "import sys; sys.version_info >= (3, 8) and print('python: %d.%d.%d' % sys.version_info[:3])"`
-
-Report the Python tool and version you settled on. If none of the three prints a `python:` line, Python 3.8 or newer is a missing dependency: abort the regeneration and report it.
+The scripts of this skill need Node 18 or newer. Run `node --version` and report the version. If the command fails or the version is older, Node 18 or newer is a missing dependency: abort the regeneration and report it.
 
 ## Step 1: Introduction, inputs and outputs
 
@@ -56,16 +51,16 @@ Generated artifacts are:
 
 ### Available tools and paths
 
-`<python>` is the interpreter resolved in Step 0 - always run them with it, and never through a shell of your own, so the same command line works on macOS, Linux and Windows alike.
+Always run the scripts with `node`, and never through a shell of your own, so the same command line works on macOS, Linux and Windows alike.
 
-`scripts/plain_sections.py` extracts one section out of any number of specs and prints it to stdout:
-  `<python> "<skill_folder>/scripts/plain_sections.py" [--include-filename] [--output <path>] <section> <spec.plain> [<spec.plain> ...]`
+`scripts/plain-sections.mjs` extracts one section out of any number of specs and prints it to stdout:
+  `node "<skill_folder>/scripts/plain-sections.mjs" [--include-filename] [--output <path>] <section> <spec.plain> [<spec.plain> ...]`
   * `<section>` is one of `defs`, `impl-reqs`, `test-reqs`, `func-specs`, `conf-tests`, `acc-tests`, `all`.
   * `--output <path>` writes the result to `<path>`.
   * Always gather sections with this script - never transcribe or summarize them by hand.
 
-`scripts/test_scenarios.py` prints the test scenarios of one module to stdout, grouped by func-id in regeneration order:
-  `<python> "<skill_folder>/scripts/test_scenarios.py" <module.plain>`
+`scripts/test-scenarios.mjs` prints the test scenarios of one module to stdout, grouped by func-id in regeneration order:
+  `node "<skill_folder>/scripts/test-scenarios.mjs" <module.plain>`
   * It binds every test plain file in the `tests/` folder next to the spec to its :plainFunctionality: by the file's `module:` and `func_id:` frontmatter.
   * Its output is the complete list of :ConformanceTests: and :AcceptanceTests: for the module.
   * Always gather scenarios with this script - never transcribe or summarize them by hand.
@@ -98,8 +93,8 @@ If any dependency is missing - DO NOT INSTALL ANYTHING, but do:
 Report with a message "Step 3.1: Dependencies".
 
 Gather all :plainImplementationReqs: and :plainTestReqs: from all specs of the modules to be regenerated:
-* `<python> "<skill_folder>/scripts/plain_sections.py" --include-filename impl-reqs <all specs to regenerate from>`
-* `<python> "<skill_folder>/scripts/plain_sections.py" --include-filename test-reqs <all specs to regenerate from>`
+* `node "<skill_folder>/scripts/plain-sections.mjs" --include-filename impl-reqs <all specs to regenerate from>`
+* `node "<skill_folder>/scripts/plain-sections.mjs" --include-filename test-reqs <all specs to regenerate from>`
 
 Write a list of all the required dependencies for implementation and for tests into `.rs-toolkit/dependencies.md` file. Verify all the dependencies are present and update the list.
 
@@ -118,17 +113,17 @@ Load the :RegenerationPlan: and for every module follow precisely the steps:
 Report with a message "Step 4.1: Loading specs, collecting reqs and test scenarios for: <module> + <base-and-imported-modules>".
 
 Run the command with helper script, where <specs> are the module's spec followed by the specs of its imported and base modules:
-`<python> "<skill_folder>/scripts/plain_sections.py" --include-filename all <specs>`
+`node "<skill_folder>/scripts/plain-sections.mjs" --include-filename all <specs>`
 The output of this command is all the specs needed to regenerate this module. Each spec's content follows a `## <path>` heading naming its file. Regenerate only the :plainFunctionality: under the heading of <module>'s own spec: the content under the other headings is context, and the functionalities there are already regenerated.
 
 Run command to collect all the test scenarios of the <module>:
-`<python> "<skill_folder>/scripts/test_scenarios.py" <module.plain>`
+`node "<skill_folder>/scripts/test-scenarios.mjs" <module.plain>`
 * If the script exits 1, abort the regeneration and report its message.
 * Repeat every warning of the script to the user.
 
 Write the lists of requirements using the helper script, where <specs> are module's spec plus the specs of its imported modules:
-* impl. reqs: `<python> "<skill_folder>/scripts/plain_sections.py" impl-reqs <specs> --output .rs-toolkit/<module>/impl-reqs.md`
-* test reqs: `<python> "<skill_folder>/scripts/plain_sections.py" test-reqs <specs> --output .rs-toolkit/<module>/test-reqs.md`
+* impl. reqs: `node "<skill_folder>/scripts/plain-sections.mjs" impl-reqs <specs> --output .rs-toolkit/<module>/impl-reqs.md`
+* test reqs: `node "<skill_folder>/scripts/plain-sections.mjs" test-reqs <specs> --output .rs-toolkit/<module>/test-reqs.md`
 Both lists hold the requirements verbatim - never paraphrase, reorder or drop any of them.
 
 ### Step 4.2: Implement code and tests
@@ -173,7 +168,7 @@ When all 4.x steps are done, continue with regenerating the next module until no
 When all modules are regenerated do:
 - remove installed dependency artifacts (e.g. `node_modules/`, `.venv/`, `__pycache__/`, vendored packages) in `plain_module/code`, but keep the dependency manifests and lock files so dependencies can be reinstalled later.
 - make the `<build-dest>` folder an exact copy of the `plain_module/code` folder. `--mirror` deletes from `<build-dest>` whatever `plain_module/code` does not hold, so nothing from an earlier regeneration is left behind:
-  `<python> "<skill_folder>/scripts/copy_folder.py" --mirror plain_module/code "<build-dest>"`
+  `node "<skill_folder>/scripts/copy-folder.mjs" --mirror plain_module/code "<build-dest>"`
 - prepare a short report on the :plainImplementationCode: and :ConformanceTests:, naming every :plainFunctionality: that was regenerated without :ConformanceTests:
 - present commands to run tests (unit and/or conformance tests)
 - present the command to run the regenerated <TargetModule>
