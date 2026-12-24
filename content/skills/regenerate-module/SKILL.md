@@ -167,8 +167,8 @@ When all 4.x steps are done, continue with regenerating the next module until no
 
 When all modules are regenerated do:
 - remove installed dependency artifacts (e.g. `node_modules/`, `.venv/`, `__pycache__/`, vendored packages) in `plain_module/code`, but keep the dependency manifests and lock files so dependencies can be reinstalled later.
-- make the `<build-dest>` folder an exact copy of the `plain_module/code` folder. `--mirror` deletes from `<build-dest>` whatever `plain_module/code` does not hold, so nothing from an earlier regeneration is left behind:
-  `node "<skill_folder>/scripts/copy-folder.mjs" --mirror plain_module/code "<build-dest>"`
+- make the `<build-dest>` folder an exact copy of the `plain_module/code` folder. The script deletes from `<build-dest>` whatever `plain_module/code` does not hold, so nothing from an earlier regeneration is left behind:
+  `node "<skill_folder>/scripts/copy-folder.mjs" plain_module/code "<build-dest>"`
 - prepare a short report on the :plainImplementationCode: and :ConformanceTests:, naming every :plainFunctionality: that was regenerated without :ConformanceTests:
 - present commands to run tests (unit and/or conformance tests)
 - present the command to run the regenerated <TargetModule>
