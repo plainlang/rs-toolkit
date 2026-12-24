@@ -910,6 +910,8 @@ function collectPruneCandidates(baseDir, oldFiles, newFiles) {
 
 function deleteInstalledFile(baseDir, rel) {
   const target = path.join(baseDir, rel);
+  // A tampered manifest must not reach files outside the install.
+  if (!target.startsWith(baseDir + path.sep)) return false;
   try {
     fs.rmSync(target, { force: true });
     removeEmptyDirsUpward(path.dirname(target), baseDir);
