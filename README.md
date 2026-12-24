@@ -130,7 +130,6 @@ npx @plainlang/rs-toolkit@latest update
 1. Open your project folder in your AI coding agent.
 2. Check that the rs-toolkit skills are available in the session.
 3. For `plain-healthcheck`: plain-parser 0.3.0 or newer. `install` sets it up. To install it yourself, run `uv tool install plain-parser`.
-4. For `regenerate`: Python 3.8 or newer.
 
 ### Capture an existing project
 
@@ -230,8 +229,7 @@ scripts/
 test/
   cli.test.mjs               # tests for the CLI
   python-tools.test.mjs      # tests for the uv and plain-parser step
-  regenerate-module.test.mjs # runs the Python suites below from npm test
-  regenerate-module/         # Python tests for the regeneration engine's scripts
+  regenerate-module/         # tests for the regeneration engine's scripts
 ```
 
 Run the tests with `npm test`. Releases are described in [RELEASING.md](RELEASING.md).

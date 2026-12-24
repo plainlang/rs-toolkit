@@ -16,15 +16,15 @@ So a change here is almost always one of: (a) editing the installer CLI, or (b) 
 ## Commands
 
 ```bash
-npm test                                                   # full suite: node --test test/*.test.mjs
-node --test --test-name-pattern="<regex>" test/*.test.mjs  # run a single test by name
+npm test                                                   # full suite: node --test "test/**/*.test.mjs"
+node --test --test-name-pattern="<regex>" "test/**/*.test.mjs"  # run a single test by name
 node --test test/cli.test.mjs                              # run a single test file
-npm run test:regenerate-module                             # only the Python suites for the regenerate-module scripts
+npm run test:regenerate-module                             # only the suites for the regenerate-module scripts
 ```
 
-- Test runner is **Node's built-in `node:test`** (`node:assert/strict`) — not jest/vitest, no test framework dependency. Requires Node ≥18.
+- Test runner is **Node's built-in `node:test`** (`node:assert/strict`) — not jest/vitest, no test framework dependency. Requires Node ≥22, as `package.json` says.
 - `test/cli.test.mjs` mixes unit tests (importing named exports from `bin/cli.mjs`) with black-box integration tests that `spawnSync` the real CLI into isolated temp `HOME`/cwd dirs.
-- `test/regenerate-module/` holds stdlib-only Python suites (plus fixtures and expected output) for `forge/skills/regenerate-module/scripts/`. `test/regenerate-module.test.mjs` runs each suite as one Node test, so `npm test` covers them and needs Python 3.8 or newer on `PATH` (it fails without one). `npm run test:regenerate-module` runs only these suites, and `python3 test/regenerate-module/run_<name>_tests.py` runs one directly. A separate CI job runs them on Python 3.8, the oldest version the scripts support, on Ubuntu and Windows. When changing a script, update its suite.
+- `test/regenerate-module/` holds one suite per script in `forge/skills/regenerate-module/scripts/`, plus shared `helpers.mjs`, fixtures and expected output. The suites start the real script and compare bytes. `npm test` covers them and `npm run test:regenerate-module` runs only them. A separate CI job runs them on Windows and on Node 18, the oldest version the scripts support, so keep both the scripts and these suites free of newer APIs. When changing a script, update its suite.
 - Releases are cut by publishing a GitHub Release tagged `vX.Y.Z`, which publishes to npm via OIDC — see [RELEASING.md](RELEASING.md). The version lives in the tag, so `package.json` on `main` carries the placeholder `0.0.0-dev`. An install from a git branch or a local checkout records it in its manifest: `update` then always refreshes that install, and the version check that `load-plain-reference` runs reports it as `DEV` instead of stale.
 - **There is no working build or lint step.** `package.json` declares `build`/`clean` scripts (`tsx bin/forge-build.ts`) and `tsconfig.json` references `bin/**/*.ts` + `runtimes/**/*.ts`, but **those files do not exist** — `npm run build`/`npm run clean` error out. The TS toolchain (tsx/typescript) is vestigial; the CLI is plain `.mjs` run directly by Node. Don't try to build.
 
@@ -47,7 +47,7 @@ When changing install/update/uninstall behavior, update `test/cli.test.mjs` acco
 
 ## Editing `forge/` content (skills + rules)
 
-This is the heart of the product. Everything under `forge/` is **instructional text consumed by an AI agent at author-time**, not code that executes. Two things execute: `forge/skills/regenerate-module/scripts/`, Python helpers (stdlib only, Python 3.8+) that the agent runs during regeneration, and `forge/skills/load-plain-reference/scripts/check-rs-toolkit-version.mjs`, a zero-dependency Node script that compares the installed rs-toolkit with the latest npm release (it carries its own copy of the install-path model and `compareVersions` from `bin/cli.mjs`; keep them in sync). Six consequences:
+This is the heart of the product. Everything under `forge/` is **instructional text consumed by an AI agent at author-time**, not code that executes. Two things execute: `forge/skills/regenerate-module/scripts/`, zero-dependency Node helpers (Node 18+) that the agent runs during regeneration, and `forge/skills/load-plain-reference/scripts/check-rs-toolkit-version.mjs`, a zero-dependency Node script that compares the installed rs-toolkit with the latest npm release (it carries its own copy of the install-path model and `compareVersions` from `bin/cli.mjs`; keep them in sync). Six consequences:
 
 - **`forge/skills/load-plain-reference/rules/` is the sole source of truth for writing `.plain`.** Every syntax rule,
   section-ownership rule, constraint, and canonical `.plain` example belongs in the applicable rule
