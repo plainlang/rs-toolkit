@@ -32,7 +32,6 @@
     "content"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:regenerate-module": "node --test test/regenerate-module.test.mjs"
+    "test": "node --test \"test/**/*.test.mjs\""
   }
 }
