@@ -1,6 +1,6 @@
-# The regenerate-module scripts emit LF, and run_tests.py compares their output byte
+# The regenerate-module scripts emit LF, and the suites compare their output byte
 # for byte against expected/*.txt, so keep these files LF on every checkout.
-*.py text eol=lf
+*.mjs text eol=lf
 *.plain text eol=lf
 *.txt text eol=lf
 

@@ -34,8 +34,8 @@
   "scripts": {
     "build": "tsx bin/forge-build.ts",
     "clean": "tsx bin/forge-build.ts --clean",
-    "test": "node --test test/*.test.mjs",
-    "test:regenerate-module": "node --test test/regenerate-module.test.mjs"
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:regenerate-module": "node --test \"test/regenerate-module/*.test.mjs\""
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
