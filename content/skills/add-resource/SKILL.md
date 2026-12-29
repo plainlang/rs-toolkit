@@ -108,4 +108,5 @@ The **only** exceptions are URLs and paths that are *values the produced softwar
 - [ ] Path is relative to the `.plain` file, not absolute
 - [ ] Path resolves to a file on disk relative to the `.plain` file (`../` traversal is allowed)
 - [ ] Markdown link syntax is correct: `[display text](relative/path)`
+- [ ] The link follows "The same resource can be linked from several places" in `linked-resources.md`
 - [ ] Resource content is relevant and adds value beyond what the spec text says

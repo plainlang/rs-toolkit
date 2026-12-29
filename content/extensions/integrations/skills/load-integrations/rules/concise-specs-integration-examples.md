@@ -140,7 +140,7 @@ Every BAD bullet is true, and none of them is deleted — they are moved. The su
 
 What stays in the sections is only what gets built. A bullet stating provider behavior produces nothing when regenerated — the regeneration engine cannot build the provider, and no conformance test can assert a sentence that makes no claim about the integration. State instead what the integration does when the provider behaves that way.
 
-Note where the links hang: both artifacts attach to the :ProviderApi: concept, and everything else references the token. `linked-resources.md` requires each resource to be linked from exactly one place, so a second spec needing the contract cannot introduce a second, divergent reference to it.
+Note where the link hangs: the OpenAPI file attaches to the :ProviderApi: concept, and everything else references the token. That keeps the specs short. A spec may also link the file directly, as long as it repeats the link exactly (see `linked-resources.md` in `load-plain-reference`).
 
 ## The auth flow narrated step by step
 
