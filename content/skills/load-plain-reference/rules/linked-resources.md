@@ -52,25 +52,10 @@ A :User: can add a :Task: by POSTing :TaskCreateRequest: to the `POST /tasks` en
 - The endpoint responds per :TasksAPI:.
 ```
 
-## Each linked resource is referenced from exactly one place
-- Linking the same file from two functional specs (or from a functional spec **and** an implementation requirement) creates two independent sources of truth — any later edit silently diverges
-- If a resource needs to inform multiple parts of the project, **don't repeat the link** — attach the resource to a **concept** in `***definitions***` and reference the concept token (`:ConceptName:`) elsewhere
-- If you're about to paste the same `[name](path)` link a second time, **stop** — create the concept first
-
-```plain
-***definitions***
-
-- :TaskModalSpec: is the user-interface contract for the task modal.
-  - It is fully described in [task_modal_specification.yaml](task_modal_specification.yaml).
-
-***functional specs***
-
-# add-task
-A :User: can add a :Task: using :TaskModalSpec:.
-
-# edit-task
-A :User: can edit a :Task: using :TaskModalSpec:.
-```
+## The same resource can be linked from several places
+- Repeat the link exactly: `plain-parser` rejects one file linked with two texts, and one text used for two files
+- Write the path the same way each time: `task.json` and `./task.json` count as two files
+- This applies across a module, the modules it imports, and its test plain files, but not its `base` modules
 
 ## File location and path resolution
 - Paths are resolved against the directory that contains the `.plain` file passed to the regeneration engine, not the directory where the regeneration engine is run
