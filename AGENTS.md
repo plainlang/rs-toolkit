@@ -15,13 +15,13 @@ Guidance for AI agents working in this repository.
 
 ```bash
 npm test                                                   # full suite
-node --test --test-name-pattern="<regex>" test/*.test.mjs  # one test by name
+node --test --test-name-pattern="<regex>" "test/**/*.test.mjs"  # one test by name
 node --test test/cli.test.mjs                              # one test file
-npm run test:regenerate-module                             # only the Python suites
+node --test test/regenerate-module/*.test.mjs              # only the regenerate-module script suites
 ```
 
 - The test runner is Node's built-in `node:test`. Do not add a test framework.
-- `npm test` needs Python 3.8 or newer on `PATH`. The scripts in `content/skills/regenerate-module/scripts/` are stdlib only and must run on Python 3.8.
+- The scripts in `content/skills/regenerate-module/scripts/` have zero dependencies and must run on Node 18: an agent's host may have an older Node than this repository needs. CI runs their suites on Node 18 and on Windows, so keep the scripts and the suites free of newer APIs.
 - When you change a script, update its suite in `test/regenerate-module/`.
 - Releases: see [RELEASING.md](RELEASING.md). `package.json` on `main` carries the placeholder version `0.0.0-dev`.
 

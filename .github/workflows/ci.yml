@@ -32,26 +32,30 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  # The regenerate-module skill's Python scripts are stdlib-only and must give
-  # byte-identical output on every platform, from the oldest supported Python.
-  # Ubuntu is pinned to 24.04: setup-python has no Python 3.8 build for newer
-  # Ubuntu releases, so ubuntu-latest (26.04) cannot install it.
+  # The regenerate-module scripts must give byte-identical output on Windows, and
+  # run on Node 18: an agent's host may have an older Node than this repository needs.
+  # The shell expands the glob, because `node --test` on Node 18 does not.
   test-regenerate-module:
-    name: Test regenerate-module scripts (${{ matrix.os }})
+    name: Test regenerate-module scripts (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 22]
+        exclude:
+          - os: ubuntu-latest # the test job covers it
+            node: 22
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          python-version: '3.8'
-      - run: python test/regenerate-module/run_tests.py
+          node-version: ${{ matrix.node }}
+      - run: node --test test/regenerate-module/*.test.mjs
+        shell: bash
 
   # `install` sets up uv and plain-parser (bin/python-tools.mjs). Run it for real
   # on each OS, then check that the installed plain-parser validates a spec.
